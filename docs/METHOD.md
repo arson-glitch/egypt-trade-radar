@@ -70,6 +70,18 @@ was fetched under. `radar fetch` warns when Comtrade has released a newer versio
 only with `--force`. Mirror entries cover many reporters with different release dates, so they
 store the fetch time only.
 
+## Rules fixed by the Phase 1 data checks (applied in Phase 2)
+
+- **Totals come from the watchlist code's own rows**, never from summing 6-digit children. Children
+  can fall short of their heading (olive oil 2022-2024). Analysis at 6-digit level states the
+  share of the heading's value that the children cover.
+- **kg coverage is measured on partner rows.** A World row without kg does not mean the partners
+  lack it, and partner kg is never summed to fill a World figure.
+- **Non-country origins** ("... nes" areas, "Bunkers", "Areas, nes") stay in totals but are never
+  ranked as suppliers. They are shown as "unallocated".
+- **The latest mirror years are incomplete** (fewer reporters). Mirror gaps for those years are
+  marked provisional.
+
 ## Units
 
 - Comtrade values are USD. Egypt's imports are valued CIF and partners' exports FOB.

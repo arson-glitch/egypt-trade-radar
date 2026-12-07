@@ -54,7 +54,7 @@ asked to wait longer than `http.backoff_max_seconds`.
 
 No limit on periods or codes per data call is published. `radar fetch` asks for **one year per call** with up to 50 HS codes (`max_codes_per_call`), always passes `maxRecords`, and **treats a response that reaches `maxRecords` as possibly truncated** (error, nothing cached). The full watchlist (49 codes including the 6-digit children of 4-digit headings) over 2015-2025 takes **22 keyed calls** (11 years x 2 views), well inside 500/day.
 
-**Not yet verified live:** the keyed `/data/v1/get` endpoint, since no key was available during Phase 1. The client and tests assume it returns the same record format as the preview, which Comtrade describes as a sample of the same data. Check this on the first keyed run.
+**Verified live on 2026-12-07:** the first full keyed run took 22 calls and returned 23,792 records for 2015-2025, both views. It took 56 s with no retries, no page near the cap (largest: 1,379 records), and every record passed schema validation. The keyed endpoint returns the same record format as the preview.
 
 ### Egypt (reporter 818): availability and HS versions
 
@@ -111,6 +111,20 @@ Other observations from the preview endpoint (Egypt, imports from World):
 - **Not every origin reports.** In 2023 the UAE is Egypt's largest reported moassel origin
   ($4.4M of $5.3M), but it does not appear in the mirror data at all. The Phase 2 mirror check
   will flag gaps like this, not explain them away.
+
+### Full-watchlist checks (first keyed run, 2026-12-07)
+
+| Check | Result |
+|---|---|
+| Egypt's partners sum to its World row (every watchlist code and year) | Yes, to within 1e-8 |
+| 6-digit children sum to their 4-digit heading (World rows) | Yes, to within 0.1%, **except olive oil 1509 in 2022-2024**: the children are 59%, 3% and 67% short of the heading. Since the HS2022 split of 150910, part of Egypt's olive-oil imports is recorded at heading level only. |
+| Egypt-reported kg is an UNSD estimate | **100%** of the value that has a kg figure. Mirror: 8%. |
+| Egypt World rows with no kg at all | 16 code-years: milk powder 040221 (2015, 2016, 2020), flavourings 3302 (2021, 2022), olive oil 1509 (2021-2024), moassel (2024), belts 4010 (2015, 2017-2021) |
+| ...but do partner rows have kg? | Often yes. Belts 2018: World kg missing, 49 of 52 partners have kg (99.9% of value). Milk powder 2015: no partner has kg. |
+| Mirror reporters per year | 94 (2015) falling to 80 (2024) and 76 (2025). The latest years are still filling in. |
+| 2024 Egypt-reported value with no mirror row at all | 8.5%. The largest: Vietnam ($53M), "Other Europe, nes" ($18M), Ethiopia ($17M), UAE ($7M) |
+| Non-country origins in Egypt's data | "Other Europe, nes" (E19, $121M across all years), "Other Asia, nes" (S19), "Areas, nes" (_X), "Bunkers" (X1), "LAIA, nes" (A79) |
+| Mirror rows valued CIF (not FOB) | 14 rows, from Serbia, South Africa and Angola. `value_basis` records it. |
 
 ### Licence and attribution
 
