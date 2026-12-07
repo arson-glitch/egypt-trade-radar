@@ -1,0 +1,64 @@
+# Product lines Atwa trades or is evaluating, as HS codes (4- or 6-digit).
+#
+# ALWAYS quote HS codes. Unquoted, YAML reads 040210 as the octal number 16520;
+# the loader rejects unquoted codes for that reason.
+#
+# Codes reviewed against HS2012, HS2017 and HS2022 on 2026-12-07; see docs/WATCHLIST_REVIEW.md.
+# The codes are kept as proposed until Seif approves changes; `note` records each review flag.
+# Reporter and years live in settings.yaml.
+
+products:
+  - line: Raw tobacco
+    hs: ["2401"]
+
+  - line: Water-pipe tobacco (moassel)
+    hs: ["240311"]
+
+  - line: Flavourings for moassel/food
+    hs: ["3302"]
+    note: >-
+      Too broad. 330210 = flavourings for food/drink; 330290 = other industries
+      (tobacco flavours usually fall here). Proposal: split into two lines.
+
+  - line: Glycerine / glycerol
+    hs: ["1520", "290545"]
+    note: Crude (1520) and refined (290545) glycerol differ in price; unit values are kept per code.
+
+  - line: Cocoa intermediates
+    hs: ["1803", "1804", "1805"]
+    note: Paste, butter and powder differ in price; unit values are kept per code.
+
+  - line: Milk powder
+    hs: ["040210", "040221"]
+    note: 040229 (sweetened, fat > 1.5%) is not included; add it if relevant.
+
+  - line: Instant noodles
+    hs: ["190230"]
+    note: Broad. 190230 covers all cooked or prepared pasta, not only instant noodles. No finer HS6 code exists.
+
+  - line: Olive oil
+    hs: ["1509"]
+    note: Kept at 4 digits. HS2022 split 150910 into 150920/150930/150940, so 6-digit series break in 2022.
+
+  - line: Coffee
+    hs: ["0901"]
+    note: Green and roasted coffee differ in price. Unit values should be read per 6-digit code.
+
+  - line: "Car parts: brakes"
+    hs: ["870830"]
+
+  - line: "Car parts: suspension"
+    hs: ["870880"]
+
+  - line: "Car parts: filters"
+    hs: ["842123", "842131"]
+
+  - line: "Car parts: water pumps"
+    hs: ["841330"]
+    note: Broad. 841330 covers fuel, oil and coolant pumps for piston engines. HS6 cannot isolate water pumps.
+
+  - line: "Car parts: belts"
+    hs: ["4010"]
+    note: >-
+      Too broad. 4010 includes conveyor belts (401011-401019), which are industrial.
+      Proposal: transmission belts only, 401031-401039.
