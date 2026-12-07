@@ -42,13 +42,17 @@ src/trade_radar/
   config.py                           # pydantic loading of the YAML files
   checks.py                           # `radar sources check`
   sources/{base,comtrade,eurostat}.py # HTTP plumbing and source clients
-  cache.py schemas.py normalize.py    # Phase 1
+  cache.py                            # raw Parquet cache + daily quota tracker
+  schemas.py                          # pandera schemas: RAW_COMTRADE, TRADE_FLOWS
+  hs.py reference/                    # HS hierarchy + continuity from the UNSD correlation table
+  normalize.py fetch.py               # raw -> TRADE_FLOWS; `radar fetch` planning and running
   metrics.py rank.py                  # Phase 2: pure functions only
   report/{build.py,templates/}        # Phase 3
   cli.py
 docs/DATA_SOURCES.md METHOD.md WATCHLIST_REVIEW.md
 tests/ + tests/fixtures/              # recorded API responses
 scripts/refresh_fixtures.py           # re-record fixtures on demand, never in CI
+scripts/build_hs_correlation.py       # rebuild the shipped UNSD HS2022-HS2012 table
 outputs/                              # gitignored
 ```
 
@@ -78,6 +82,7 @@ outputs/                              # gitignored
 ```bash
 uv sync
 uv run radar sources check
+uv run radar fetch [--hs CODE] [--force] [--no-mirror] [--preview]
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run pytest

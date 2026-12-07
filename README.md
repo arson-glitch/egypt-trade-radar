@@ -1,7 +1,7 @@
 # Egypt Trade Radar
 
-> **Status: Phase 0, scaffold and source verification.** `radar sources check` works. Data
-> download, metrics and the report come in later phases.
+> **Status: Phase 1, Comtrade ingestion.** `radar sources check` and `radar fetch` work.
+> Metrics, ranking and the report come in later phases.
 
 Egypt Trade Radar answers one question for an import/export company in Cairo: *for the products we
 trade or are considering, how big is Egypt's import market, is it growing, who supplies it, and at
@@ -22,10 +22,16 @@ Requires [uv](https://docs.astral.sh/uv/) and a free UN Comtrade API key (see `.
 uv sync
 cp .env.example .env   # then paste your COMTRADE_API_KEY
 uv run radar sources check
+uv run radar fetch          # whole watchlist: ~22 calls of the 500/day free quota, cached
 ```
 
-Commands still to come: `radar fetch`, `radar metrics`, `radar rank`, `radar report` and
-`radar run`.
+`radar fetch --hs 2401 --force` re-downloads one code. `--no-mirror` skips partner-reported data.
+`--preview --hs 240311` tries one code without a key, using the anonymous preview endpoint.
+Commands still to come: `radar metrics`, `radar rank`, `radar report` and `radar run`.
+
+Downloads are cached in `data/raw/` (one Parquet file per source, reporter, partner, HS code,
+year and flow). The normalized table is written to `data/processed/comtrade_flows.parquet`. Both
+are gitignored.
 
 ## Configuration
 
@@ -67,6 +73,9 @@ To be completed as phases land. Known so far:
   under-invoiced. The mirror check flags large gaps but cannot say which side is right.
 - Egypt reported in HS2012 up to 2021 and in HS2022 from 2022. Series that cross 2021/2022 rely on
   official correlation tables, and breaks are flagged.
+- Egypt's net weights in Comtrade are mostly UNSD estimates, and some code-years have none
+  (moassel and olive oil in 2024). Unit values ($/kg) carry these flags, and partner-reported
+  (mirror) data is the cross-check.
 - Several watchlist codes are broader than the product they stand for (for example, 4010 includes
   conveyor belts). See the watchlist review.
 - The opportunity score ranks what to look into. It does not say what to import.
