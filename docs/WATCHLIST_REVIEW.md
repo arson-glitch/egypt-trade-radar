@@ -39,10 +39,19 @@ targets are new headings 8524 (flat-panel display modules) and 8549 (electrical 
 carry very little trade for these products. The series is joined and the break is shown as a
 footnote, never hidden.
 
-## Decisions needed from Seif
+## Decisions (2026-12-07)
 
-1. **3302**: split into 330210 and 330290 as two lines? Or keep one?
-2. **4010**: replace with 401031-401039 (transmission belts only)?
-3. **040229**: add to milk powder?
-4. **190230 and 841330**: keep, accepting they are upper bounds? The report will say so.
-5. Labels: confirm or rename the product lines.
+Seif's instruction: where no official code matches the product exactly, take the best available
+option. Applied in `config/watchlist.yaml` the same day. Every new code is continuous across
+HS2012 and HS2022 (same code in both, checked against the UNSD correlation table).
+
+| # | Question | Decision | Why |
+|---|---|---|---|
+| 1 | Split 3302? | **Yes.** Two lines: "Flavourings: food & drink" (330210) and "Flavourings: tobacco & other industry" (330290). | Food and tobacco flavours are different buyers and prices. 330290 still includes perfume, soap and cosmetic fragrance mixtures, so it is an upper bound for tobacco flavours. |
+| 2 | Narrow 4010? | **Yes.** 401031, 401032, 401033, 401034, 401035, 401036, 401039 (transmission belts). | Conveyor belts are industrial, not car parts. Industrial V-belts and timing belts stay in, since HS6 cannot separate them. |
+| 3 | Add 040229? | **Yes.** | Whole sweetened milk powder is the same product family. |
+| 4 | Keep 190230 and 841330? | **Yes, as upper bounds.** The line notes and the report say so. | No finer HS6 code exists. Phase 4 (Eurostat CN8) can use closer EU codes: 19023010 "dried, prepared pasta (excl. stuffed)" and 84133080 "fuel, lubricating or cooling medium pumps (excl. injection pumps)". Neither isolates the product exactly. |
+| 5 | Labels | Kept, with the two new flavouring lines named as above. | Rename any time: labels are display text only. |
+
+The detailed codes for flavourings and belts were already in the cache (a 4-digit watchlist code
+also downloads its 6-digit children), so only 040229 needed new calls.

@@ -22,7 +22,58 @@ FIXTURES = ROOT / "tests" / "fixtures"
 COMTRADE = "https://comtradeapi.un.org"
 EUROSTAT = "https://ec.europa.eu/eurostat/api/comext/dissemination"
 EGYPT = 818
-PAUSE_SECONDS = 1.5  # Comtrade allows 1 call per second
+PAUSE_SECONDS = 3.5  # the anonymous preview endpoint returns HTTP 429 at 2 s gaps
+
+# Small real trade responses from the anonymous preview endpoint (same record format as the keyed
+# data API). Each exercises a case the code must handle; see tests/test_normalize.py.
+TRADE_FIXTURES: dict[str, dict[str, str | int]] = {
+    # moassel: Egypt-reported and mirror, a normal year and 2024, when Egypt's weights are missing
+    "trade_reported_240311_2023": {
+        "reporterCode": EGYPT,
+        "period": 2023,
+        "cmdCode": "240311",
+        "flowCode": "M",
+    },
+    "trade_reported_240311_2024": {
+        "reporterCode": EGYPT,
+        "period": 2024,
+        "cmdCode": "240311",
+        "flowCode": "M",
+    },
+    "trade_mirror_240311_2023": {
+        "partnerCode": EGYPT,
+        "period": 2023,
+        "cmdCode": "240311",
+        "flowCode": "X",
+    },
+    "trade_mirror_240311_2024": {
+        "partnerCode": EGYPT,
+        "period": 2024,
+        "cmdCode": "240311",
+        "flowCode": "X",
+    },
+    # olive oil across the HS2012 -> HS2022 split of 150910
+    "trade_reported_1509_2021": {
+        "reporterCode": EGYPT,
+        "period": 2021,
+        "cmdCode": "1509,150910,150990",
+        "flowCode": "M",
+    },
+    "trade_reported_1509_2022": {
+        "reporterCode": EGYPT,
+        "period": 2022,
+        "cmdCode": "1509,150920,150930,150940,150990",
+        "flowCode": "M",
+    },
+    # belts 2015: value but zero net weight and no quantity unit
+    "trade_reported_4010_2015_world": {
+        "reporterCode": EGYPT,
+        "partnerCode": 0,
+        "period": 2015,
+        "cmdCode": "4010",
+        "flowCode": "M",
+    },
+}
 
 
 def _get(client: httpx.Client, url: str, **kwargs: Any) -> httpx.Response:
@@ -67,6 +118,20 @@ def record_comtrade(client: httpx.Client) -> None:
     _write_json(FIXTURES / "comtrade" / "error_invalid_key.json", invalid.json())
 
 
+def record_comtrade_trade(client: httpx.Client) -> None:
+    for name, params in TRADE_FIXTURES.items():
+        response = _get(
+            client,
+            f"{COMTRADE}/public/v1/preview/C/A/HS",
+            params={**params, "includeDesc": "true", "breakdownMode": "classic"},
+        )
+        response.raise_for_status()
+        payload = response.json()
+        if payload.get("error"):
+            raise SystemExit(f"{name}: API error {payload['error']}")
+        _write_json(FIXTURES / "comtrade" / f"{name}.json", payload)
+
+
 def record_eurostat(client: httpx.Client) -> None:
     dataflow = _get(client, f"{EUROSTAT}/sdmx/2.1/dataflow/ESTAT/DS-045409")
     dataflow.raise_for_status()
@@ -94,6 +159,7 @@ def record_eurostat(client: httpx.Client) -> None:
 def main() -> None:
     with httpx.Client(timeout=60, headers={"User-Agent": "egypt-trade-radar/fixtures"}) as client:
         record_comtrade(client)
+        record_comtrade_trade(client)
         record_eurostat(client)
     print("Fixtures refreshed. Now run: uv run pytest")
 

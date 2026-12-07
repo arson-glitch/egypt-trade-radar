@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -58,3 +60,82 @@ def make_source() -> Callable[..., tuple[HttpSource, SleepRecorder]]:
         return source, sleeps
 
     return _make
+
+
+def fixture_json(relative: str) -> dict[str, Any]:
+    payload: dict[str, Any] = json.loads(fixture_bytes(relative))
+    return payload
+
+
+def make_record(**overrides: Any) -> dict[str, Any]:
+    """A minimal valid Comtrade trade record in API (camelCase) form."""
+    record: dict[str, Any] = {
+        "typeCode": "C",
+        "freqCode": "A",
+        "refYear": 2023,
+        "reporterCode": 818,
+        "reporterISO": "EGY",
+        "reporterDesc": "Egypt",
+        "flowCode": "M",
+        "partnerCode": 400,
+        "partnerISO": "JOR",
+        "partnerDesc": "Jordan",
+        "partner2Code": 0,
+        "classificationCode": "H6",
+        "isOriginalClassification": True,
+        "cmdCode": "240311",
+        "cmdDesc": "Water pipe tobacco",
+        "customsCode": "C00",
+        "motCode": 0,
+        "qtyUnitCode": 8,
+        "qtyUnitAbbr": "kg",
+        "qty": 100.0,
+        "isQtyEstimated": False,
+        "netWgt": 100.0,
+        "isNetWgtEstimated": False,
+        "cifvalue": 1000.0,
+        "fobvalue": None,
+        "primaryValue": 1000.0,
+        "isReported": True,
+        "isAggregate": False,
+    }
+    record.update(overrides)
+    return record
+
+
+class FakeComtrade:
+    """Serves the recorded trade fixtures as if it were the keyed data API, filtering like the API.
+
+    Records from every ``trade_*.json`` fixture are pooled; a request gets those matching its
+    period, flow, reporter/partner (when given) and cmdCode list. Unknown paths return 404.
+    """
+
+    def __init__(self) -> None:
+        self.records = [
+            record
+            for path in sorted((FIXTURES / "comtrade").glob("trade_*.json"))
+            for record in json.loads(path.read_bytes())["data"]
+        ]
+        self.trade_requests: list[httpx.Request] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/public/v1/getDA/C/A/HS":
+            return httpx.Response(200, content=fixture_bytes("comtrade/getda_annual_egy.json"))
+        if path == "/data/v1/get/C/A/HS":
+            self.trade_requests.append(request)
+            params = request.url.params
+            codes = set(params["cmdCode"].split(","))
+            selected = [
+                r
+                for r in self.records
+                if str(r["refYear"]) == params["period"]
+                and r["flowCode"] == params["flowCode"]
+                and r["cmdCode"] in codes
+                and (
+                    "reporterCode" not in params or str(r["reporterCode"]) == params["reporterCode"]
+                )
+                and ("partnerCode" not in params or str(r["partnerCode"]) == params["partnerCode"])
+            ]
+            return httpx.Response(200, json={"count": len(selected), "data": selected, "error": ""})
+        return httpx.Response(404, text=f"unexpected path {path}")

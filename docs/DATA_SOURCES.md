@@ -31,7 +31,7 @@ the current latest periods.
 |---|---|---|
 | Data availability (periods, HS version, release dates) | `GET /public/v1/getDA/C/{A\|M}/HS?reporterCode=818` | none |
 | Key check (`radar sources check`) | `GET /data/v1/getDA/C/A/HS?reporterCode=818` | key |
-| Trade data (Phase 1) | `GET /data/v1/get/C/A/HS?reporterCode=…&partnerCode=…&cmdCode=…&flowCode=…&period=…` | key |
+| Trade data (`radar fetch`) | `GET /data/v1/get/C/A/HS?period=Y&flowCode=…&cmdCode=c1,c2,…&includeDesc=true&breakdownMode=classic&maxRecords=100000` plus `reporterCode` and/or `partnerCode` | key |
 | Preview (no key; exploration only) | `GET /public/v1/preview/C/A/HS?...` | none |
 | Reference lists | `GET /files/v1/app/reference/{Reporters,partnerAreas,H4,H5,H6,QuantityUnits}.json` | none |
 
@@ -46,13 +46,15 @@ key" (both observed).
 | Data API calls | **500 per day** | Comtrade wiki, subscriptions page |
 | Records per data call | **100,000** | Comtrade wiki |
 | Rate | **1 call per second** | Comtrade wiki ("API Rate Limit"). Observed: a 2nd call within ~1 s returns HTTP 429 "Rate limit is exceeded. Try again in N seconds.", even on public endpoints. |
-| Preview (anonymous) | 500 records per call; the wiki says 1 period and 1 product per call | Comtrade wiki. Observed: one preview call with 5 commodity codes worked. |
+| Preview (anonymous) | 500 records per call; the wiki says 1 period and 1 product per call | Comtrade wiki. Observed: a 2-period call fails with "Maximum number of periods for preview is 1"; a 5-code call works. **2 s gaps still drew HTTP 429; 3 s gaps did not** (2026-12-07), so `--preview` waits 3 s. |
 
 The licence page warns that quotas and rate limits "may be temporarily adjusted". The client
 therefore honours `Retry-After` and the "try again in N seconds" message, and fails cleanly if
 asked to wait longer than `http.backoff_max_seconds`.
 
-Phase 1 will verify how many periods and commodity codes one data call accepts.
+No limit on periods or codes per data call is published. `radar fetch` asks for **one year per call** with up to 50 HS codes (`max_codes_per_call`), always passes `maxRecords`, and **treats a response that reaches `maxRecords` as possibly truncated** (error, nothing cached). The full watchlist (49 codes including the 6-digit children of 4-digit headings) over 2015-2025 takes **22 keyed calls** (11 years x 2 views), well inside 500/day.
+
+**Verified live on 2026-12-07:** the first full keyed run took 22 calls and returned 23,792 records for 2015-2025, both views. It took 56 s with no retries, no page near the cap (largest: 1,379 records), and every record passed schema validation. The keyed endpoint returns the same record format as the preview.
 
 ### Egypt (reporter 818): availability and HS versions
 
@@ -72,22 +74,59 @@ Other observations from the preview endpoint (Egypt, imports from World):
 
 - **Revisions happen.** Annual datasets for 2015-2017 were last re-released in Nov 2022, and
   2018-2022 in Apr 2024. The cache must store `lastReleased` and treat a newer release as a
-  reason to re-download.
+  reason to re-download (implemented: `radar fetch` warns, and `--force` refreshes).
 - **Weights are often estimates.** In the 2015 and 2023 previews, most world-level records
   (2401, 240311, 290545, 190230, among others) carry `isQtyEstimated=true` and/or
-  `isNetWgtEstimated=true`, and world totals are `isReported=false, isAggregate=true`. Phase 1
-  checks whether partner-level records carry the same flags. Unit values built on estimated
-  weights must be labelled as such.
+  `isNetWgtEstimated=true`, and world totals are `isReported=false, isAggregate=true`.
+  Partner-level rows carry the same flags (see Phase 1 observations below). Unit values built on
+  estimated weights must be labelled as such.
 - **Quantities can be missing outright.** In 2015, code 4010 has `netWgt = 0` and
   `qtyUnitCode = -1`, so no $/kg is possible for that year. 841330 has no supplementary unit
   (`qtyUnitCode = -1`) but does have a net weight.
 - Egypt reports imports CIF (`cifvalue`). Partners report exports FOB. Some of the mirror gap is
   therefore expected (freight and insurance), and METHOD.md must say so.
 
-### Mirror data
+### Query shapes (verified on the preview endpoint, 2026-12-07)
 
-Partner-reported exports to Egypt use the same data endpoint with `partnerCode=818`,
-`flowCode=X`, and all reporters. To be sized and verified in Phase 1.
+- **Egypt-reported imports**: `reporterCode=818&flowCode=M` with no `partnerCode` returns every
+  partner **plus a World total** (`partnerCode=0`, `partnerISO="W00"`).
+- **Mirror (partner-reported exports to Egypt)**: `partnerCode=818&flowCode=X` with no
+  `reporterCode` returns every reporting country.
+- `breakdownMode=classic` returns totals only (`customsCode=C00`, `motCode=0`,
+  `partner2Code=0`). The client refuses any other row rather than risk double counting.
+- `includeDesc=true` fills in ISO codes and names. Without it they are null.
+
+### Phase 1 observations
+
+- **Egypt's weights are UNSD estimates.** In the moassel sample, every Egypt-reported row with a
+  weight (2015-2025, partner level and World) has `isNetWgtEstimated=true`. The coffee, brakes,
+  milk-powder and belts World rows for 2024 and 2025 are flagged the same way. Mirror weights from
+  reporters such as Turkey and Poland are not flagged. Egypt-side $/kg therefore rests on
+  estimates, and the mirror side is the better cross-check.
+- **Weight gaps by code and year.** Egypt's 2024 rows for moassel (240311) and olive oil (1509)
+  have **no weight at all** (`netWgt=0`, no quantity unit). Belts (4010) have none in 2015.
+  Coffee, brakes and milk powder are complete in 2024.
+- **Mirror reporters use mixed HS versions.** For moassel, mirror rows are H4 for 2015-2019, H5
+  for 2017-2021 and H6 from 2022. The 4-digit watchlist headings are the same in all three.
+- **Not every origin reports.** In 2023 the UAE is Egypt's largest reported moassel origin
+  ($4.4M of $5.3M), but it does not appear in the mirror data at all. The Phase 2 mirror check
+  will flag gaps like this, not explain them away.
+
+### Full-watchlist checks (first keyed run, 2026-12-07)
+
+| Check | Result |
+|---|---|
+| Egypt's partners sum to its World row (every watchlist code and year) | Yes, to within 1e-8 |
+| 6-digit children sum to their 4-digit heading (World rows) | Yes, to within 0.1%, **except olive oil 1509 in 2022-2024**: the children are 59%, 3% and 67% short of the heading. Since the HS2022 split of 150910, part of Egypt's olive-oil imports is recorded at heading level only. |
+| Egypt-reported kg is an UNSD estimate | **100%** of the value that has a kg figure. Mirror: 8%. |
+| Egypt World rows with no kg at all | 16 code-years: milk powder 040221 (2015, 2016, 2020), flavourings 3302 (2021, 2022), olive oil 1509 (2021-2024), moassel (2024), belts 4010 (2015, 2017-2021) |
+| ...but do partner rows have kg? | Often yes. Belts 2018: World kg missing, 49 of 52 partners have kg (99.9% of value). Milk powder 2015: no partner has kg. |
+| Mirror reporters per year | 94 (2015) falling to 80 (2024) and 76 (2025). The latest years are still filling in. |
+| 2024 Egypt-reported value with no mirror row at all | 8.5%. The largest: Vietnam ($53M), "Other Europe, nes" ($18M), Ethiopia ($17M), UAE ($7M) |
+| Non-country origins in Egypt's data | "Other Europe, nes" (E19, $121M across all years), "Other Asia, nes" (S19), "Areas, nes" (_X), "Bunkers" (X1), "LAIA, nes" (A79) |
+| Mirror rows valued CIF (not FOB) | 14 rows, from Serbia, South Africa and Angola. `value_basis` records it. |
+| After the watchlist decisions (same day): do the narrower codes lose value? | No. 330210 + 330290 and 401011-401039 add up to their headings. Transmission belts are 61-76% of 4010 by year, food flavourings 28-42% of 3302. |
+| ...and kg at 6 digits? | Every 330210, 330290 and 401031-401039 World row has kg, including the years their heading rows lack it. The new 040229 has no kg in 2023. |
 
 ### Licence and attribution
 

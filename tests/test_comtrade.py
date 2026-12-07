@@ -6,7 +6,7 @@ from collections.abc import Callable
 import httpx
 import pytest
 
-from conftest import SleepRecorder, fixture_bytes
+from conftest import SleepRecorder, fixture_bytes, make_record
 from trade_radar.sources.base import HttpSource, SourceError, SourceSchemaError
 from trade_radar.sources.comtrade import (
     KEY_HEADER,
@@ -17,6 +17,7 @@ from trade_radar.sources.comtrade import (
     format_period,
     missing_years,
     parse_availability,
+    parse_trade,
     summarise_availability,
 )
 
@@ -119,3 +120,79 @@ def test_availability_uses_public_endpoint(make_source: MakeSource) -> None:
     source, _ = make_source(handler)
     records = ComtradeClient(source, BASE, api_key="secret").availability(818, "M")
     assert records[-1].period == 202608
+
+
+# --- trade records -------------------------------------------------------------------------
+
+
+def test_truncated_response_is_refused() -> None:
+    records = [make_record(partnerCode=i) for i in range(3)]
+    with pytest.raises(SourceError, match="may be truncated"):
+        parse_trade({"data": records}, max_records=3)
+    assert len(parse_trade({"data": records}, max_records=4)) == 3
+
+
+def test_breakdown_rows_are_refused() -> None:
+    with pytest.raises(SourceSchemaError) as excinfo:
+        parse_trade({"data": [make_record(motCode=2100)]}, max_records=10)
+    assert "totals only" in str(excinfo.value)
+
+
+def test_missing_required_field_names_it() -> None:
+    record = make_record()
+    del record["primaryValue"]
+    with pytest.raises(SourceSchemaError) as excinfo:
+        parse_trade({"data": [record]}, max_records=10)
+    assert excinfo.value.field == "data.0.primaryValue"
+
+
+def test_null_data_means_no_records() -> None:
+    assert parse_trade({"data": None, "error": ""}, max_records=10) == []
+
+
+def test_data_endpoint_needs_key(make_source: MakeSource) -> None:
+    source, _ = make_source(lambda request: pytest.fail("no call expected"))
+    client = ComtradeClient(source, BASE, api_key=None)
+    with pytest.raises(SourceError, match="COMTRADE_API_KEY"):
+        client.trade(year=2023, flow="M", cmd_codes=["240311"], reporter_code=818,
+                     partner_code=None, max_records=10)  # fmt: skip
+
+
+def test_trade_request_shape_and_quota_callback(make_source: MakeSource) -> None:
+    seen: list[httpx.Request] = []
+    counted: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"data": [make_record()], "error": ""})
+
+    source, _ = make_source(handler)
+    client = ComtradeClient(source, BASE, api_key="secret", on_keyed_request=counted.append)
+    records = client.trade(year=2023, flow="M", cmd_codes=["240311", "2401"],
+                           reporter_code=818, partner_code=None, max_records=100000)  # fmt: skip
+    assert len(records) == 1
+    request = seen[0]
+    assert request.url.path == "/data/v1/get/C/A/HS"
+    assert request.headers[KEY_HEADER] == "secret"
+    assert "secret" not in str(request.url)
+    params = request.url.params
+    assert params["cmdCode"] == "240311,2401"
+    assert params["maxRecords"] == "100000"
+    assert params["breakdownMode"] == "classic"
+    assert "partnerCode" not in params
+    assert counted == [1]
+    assert client.keyed_requests == 1
+
+
+def test_preview_endpoint_works_without_key(make_source: MakeSource) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/public/v1/preview/C/A/HS"
+        assert KEY_HEADER not in request.headers
+        return httpx.Response(200, content=fixture_bytes("comtrade/trade_mirror_240311_2023.json"))
+
+    source, _ = make_source(handler)
+    client = ComtradeClient(source, BASE, api_key=None)
+    records = client.trade(year=2023, flow="X", cmd_codes=["240311"], reporter_code=None,
+                           partner_code=818, max_records=500, endpoint="preview")  # fmt: skip
+    assert {r.partner_code for r in records} == {818}
+    assert client.keyed_requests == 0
