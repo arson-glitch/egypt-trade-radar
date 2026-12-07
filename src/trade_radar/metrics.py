@@ -184,6 +184,47 @@ def hs_break_years(availability: pl.DataFrame, reporter_code: int) -> tuple[int,
     return tuple(breaks)
 
 
+def describe_series(keys: pl.DataFrame, flows: pl.DataFrame) -> pl.DataFrame:
+    """The series table plus each code's HS description, the latest one Comtrade published for it
+    (lines have none)."""
+    names = (
+        flows.filter(pl.col("hs_description").is_not_null())
+        .group_by("hs_code")
+        .agg(
+            pl.col("hs_description").sort_by(["year", "hs_description"]).last().alias("description")
+        )
+        .rename({"hs_code": "series"})
+        .with_columns(pl.lit("code").alias("series_level"))
+    )
+    return keys.join(names, on=SERIES, how="left")
+
+
+def data_dates(
+    availability: pl.DataFrame, flows: pl.DataFrame, years: Sequence[int], reporter_code: int
+) -> pl.DataFrame:
+    """Per year: the reporter's HS version, when Comtrade last released its data, whether the year
+    starts a new HS version, and when this project last fetched any row for the year."""
+    breaks = hs_break_years(availability, reporter_code)
+    own = (
+        availability.filter(pl.col("reporter_code") == reporter_code)
+        .group_by("period")
+        .agg(
+            pl.col("classification_code").sort_by("last_released").last().alias("egypt_hs_version"),
+            pl.col("last_released").max().alias("egypt_released"),
+        )
+        .rename({"period": "year"})
+        .with_columns(pl.col("year").cast(pl.Int64))
+    )
+    fetched = flows.group_by("year").agg(pl.col("fetched_at").max())
+    grid = pl.DataFrame({"year": list(years)}, schema={"year": pl.Int64})
+    return (
+        grid.join(own, on="year", how="left")
+        .join(fetched.with_columns(pl.col("year").cast(pl.Int64)), on="year", how="left")
+        .with_columns(pl.col("year").is_in(list(breaks)).alias("hs_break"))
+        .sort("year")
+    )
+
+
 # --- market size and growth -------------------------------------------------------------------
 
 
@@ -811,6 +852,7 @@ def compute_metrics(
     reporting = reporting_status(
         availability, years, params.reporter_code, params.provisional_reporter_share
     )
+    dates = data_dates(availability, flows, years, params.reporter_code)
     breaks = hs_break_years(availability, params.reporter_code)
     market = market_by_year(tagged, keys, years, reporting)
     shares = origin_shares(tagged)
@@ -819,8 +861,8 @@ def compute_metrics(
     longest = max(params.windows)
     window = [y for y in years if y >= params.base_year - longest]
     return MetricTables(
-        series=keys,
-        reporting=reporting,
+        series=describe_series(keys, flows),
+        reporting=reporting.join(dates, on="year", how="left"),
         market_by_year=market,
         growth=growth(market, params.base_year, params.windows, breaks),
         origin_shares=shares,

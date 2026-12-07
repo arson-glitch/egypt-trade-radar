@@ -1,0 +1,57 @@
+# {{ title }}: summary, {{ base_year }}
+
+This compares the markets in Egypt for the products Atwa trades or is considering: how much Egypt
+imports, whether it is growing, who supplies it, and at what price. All figures come from official UN
+trade statistics (UN Comtrade), {{ first_year }}-{{ base_year }}.
+
+**{{ disclaimer }}** It points at the lines worth a closer look. It cannot see margins, duties, licences,
+competitors or what Atwa's customers want.
+
+## The {{ [summary_lines, sections|length]|min }} lines that look most worth a closer look
+
+{% for s in sections[:summary_lines] %}
+{{ loop.index }}. **{{ s.name }}** (score {{ s.score }}/100, data quality {{ s.grade }}). {{ s.plain }}
+{% endfor %}
+{% if sections|length > summary_lines %}
+
+## The weakest on this measure
+
+{% for s in sections[summary_lines:][-2:] %}
+- **{{ s.name }}** (score {{ s.score }}/100). {{ s.plain }}
+{% endfor %}
+{% endif %}
+
+## Worth knowing
+
+- Import values are what Egypt's customs recorded, including freight and insurance. Prices per kg are
+  the supplying countries' own export prices, before freight, insurance and Egyptian duty.
+- Egypt reports weights as estimates made from value, so its own figures cannot show which country is
+  cheaper. Prices by country come from the suppliers' records instead.
+{% if provisional %}
+- {{ provisional|join(' and ') }}: fewer countries have reported so far, so supplier figures for
+  {{ 'those years' if provisional|length > 1 else 'that year' }} will still change.
+{% endif %}
+{% if flagged_mirror.count %}
+- For {{ flagged_mirror.count }} of the {{ flagged_mirror.lines }} lines, what Egypt records and what the
+  suppliers say they shipped differ by more than {{ "%.0f"|format(mirror_flag * 100) }}% for much of the
+  trade. This is flagged, not explained: it can be under-invoicing, goods routed through a hub country,
+  or reporting errors.
+{% if flagged_mirror.largest %}
+  The totals differ most for these lines: {% for name, gap in flagged_mirror.largest %}{{ "%.0f"|format(gap * 100) }}% for {{ name }}{{ "." if loop.last else (" and " if loop.revindex == 2 else ", ") }}{% endfor %}
+
+{% endif %}
+
+{% endif %}
+
+## Full ranking
+
+| # | Product line | Score | Imports {{ base_year }} | Value growth/yr, {{ base_year - growth_window }}-{{ base_year }} | Data quality |
+|---|---|---|---|---|---|
+{% for s in sections %}
+{% set g = growth_rows.get(s.name, {}) %}
+{% set cagr = g.get('cagr_' ~ growth_window ~ 'y') %}
+| {{ s.rank }} | {{ s.name }} | {{ s.score }} | {{ money(g.get('value_t')) }} | {{ 'n/a' if cagr is none else '%+.1f%%'|format(cagr * 100) }} | {{ s.grade }} |
+{% endfor %}
+
+The full report with charts, supplier shares, prices by country and the data checks is in
+`outputs/report.html`. Built {{ generated }} from the tables in `outputs/tables/`.

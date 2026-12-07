@@ -1,0 +1,239 @@
+{%- macro table_view(view, caption=None) -%}
+<div class="table-wrap">
+<table>
+{% if caption %}<caption>{{ caption }}</caption>{% endif %}
+<thead><tr>
+{% for h in view.headers %}<th{% if view.numeric[loop.index0] %} class="num"{% endif %}>{{ h }}</th>{% endfor %}
+</tr></thead>
+<tbody>
+{% for row in view.rows %}
+{% set row_index = loop.index0 %}
+<tr{% if view.flagged and view.flagged[row_index] %} class="flagged"{% endif %}>
+{% for cell in row %}<td{% if view.numeric[loop.index0] %} class="num"{% endif %}>{{ cell }}</td>{% endfor %}
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{%- endmacro -%}
+{%- macro chart_block(chart) -%}
+<figure class="chart">
+<h4>{{ chart.title }}</h4>
+{{ chart.html }}
+<figcaption>{{ chart.caption }}</figcaption>
+<p class="source">Data: <code>outputs/tables/{{ chart.source }}</code></p>
+<details><summary>Show the numbers</summary>
+{{ table_view(chart.table) }}
+</details>
+</figure>
+{%- endmacro -%}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}: {{ first_year }}-{{ base_year }}</title>
+<style>
+:root {
+  color-scheme: light;
+  --surface: #ffffff; --plane: #f9f9f9; --ink: #191919; --ink-2: #666666;
+  --hairline: #e7e7e7; --axis: #c2c2c2; --accent: #257de0;
+  --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d; --good-text: #006c10;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--plane); color: var(--ink);
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 32px 24px 80px; }
+header.top { margin-bottom: 24px; }
+h1 { font-size: 30px; margin: 0 0 4px; }
+h2 { font-size: 22px; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--hairline); }
+h3 { font-size: 18px; margin: 28px 0 8px; }
+h4 { font-size: 15px; margin: 0 0 6px; }
+.meta { color: var(--ink-2); margin: 0; }
+.card { background: var(--surface); border: 1px solid rgba(11,11,11,0.10); border-radius: 8px;
+  padding: 18px 20px; margin: 16px 0; }
+.callout { border-left: 4px solid var(--accent); }
+.callout strong { font-size: 16px; }
+.muted { color: var(--ink-2); }
+.source { color: var(--ink-2); font-size: 12px; margin: 4px 0 0; }
+code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+nav.toc ol { columns: 2; margin: 8px 0 0; padding-left: 22px; }
+nav.toc a { color: var(--ink); }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; background: var(--surface); font-size: 13px; }
+caption { text-align: left; color: var(--ink-2); padding: 4px 0; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--hairline); vertical-align: top; }
+th { color: var(--ink-2); font-weight: 600; white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.flagged td { background: #fff6e0; }
+tr.flagged td:first-child::before { content: "⚑ "; color: var(--critical); }
+.why td { color: var(--ink-2); font-size: 12.5px; padding-top: 0; }
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 12px 0; }
+.fact { background: var(--surface); border: 1px solid rgba(11,11,11,0.10); border-radius: 8px; padding: 12px 14px; }
+.fact .label { color: var(--ink-2); font-size: 12.5px; }
+.fact .value { font-size: 20px; font-weight: 600; }
+.fact .detail { font-size: 12.5px; color: var(--ink-2); }
+.fact .src { font: 10.5px ui-monospace, Menlo, monospace; color: #8a8a8a; margin-top: 4px; }
+figure.chart { background: var(--surface); border: 1px solid rgba(11,11,11,0.10); border-radius: 8px;
+  padding: 16px; margin: 16px 0; }
+figcaption { color: var(--ink-2); font-size: 13px; margin-top: 6px; }
+details { margin-top: 8px; }
+summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600;
+  border: 1px solid currentColor; }
+.badge.good { color: var(--good-text); }
+.badge.fair { color: #8a5a00; }
+.badge.poor, .badge.unknown { color: var(--critical); }
+.badge::before { margin-right: 4px; }
+.badge.good::before { content: "✓"; }
+.badge.fair::before { content: "!"; }
+.badge.poor::before, .badge.unknown::before { content: "✕"; }
+.demoted { color: var(--critical); font-weight: 600; }
+ul.flags { margin: 6px 0; padding-left: 20px; }
+.score { font-size: 34px; font-weight: 700; }
+.line-head { display: flex; gap: 24px; align-items: baseline; flex-wrap: wrap; }
+@media print {
+  body { background: #fff; }
+  details { display: none; }
+  h2 { break-before: page; }
+  figure.chart, .fact { break-inside: avoid; }
+}
+</style>
+<script>{{ plotly_js }}</script>
+</head>
+<body>
+<main>
+<header class="top">
+<h1>{{ title }}</h1>
+<p class="meta">Egypt's imports {{ first_year }}-{{ base_year }} for the products on Atwa's watchlist ·
+Source: UN Comtrade · Egypt's {{ base_year }} data released {{ egypt_released }} · fetched {{ fetched }} ·
+report built {{ generated }}</p>
+</header>
+
+<section class="card callout">
+<p><strong>{{ disclaimer }}</strong></p>
+<p>The score points at the product lines worth a closer look: big markets, growing, not locked to one
+supplier, and with wide price differences between supplying countries. It cannot see margins, duties,
+licences, competitors or demand from Atwa's customers. Treat every line as a question to investigate.</p>
+</section>
+
+<section class="card">
+<h3 style="margin-top:0">How to read this report</h3>
+<ul>
+<li><b>Imports</b> are what Egypt's customs recorded, in US dollars, including freight and insurance (CIF).</li>
+<li><b>Prices per kg</b> come from the supplying countries' own export records (FOB: at their border,
+before freight, insurance and Egyptian duty). Egypt's own weights are estimates made from value, so they
+cannot show which country is cheaper.</li>
+<li><b>Growth</b> is the average yearly change (CAGR) over {{ windows|join(' and ') }} years up to {{ base_year }}.
+Where value grows but volume does not, prices rose rather than the market.</li>
+<li><b>Mirror check</b>: what Egypt recorded compared with what each supplier says it shipped. Gaps over
+{{ "%.0f"|format(mirror_flag * 100) }}% are flagged, not explained: causes can be under-invoicing, goods routed
+through a hub country, or plain reporting errors.</li>
+<li><b>Data quality</b> (good / fair / poor) says how far to trust a line's numbers. Lines with poor data are
+listed last and say why.</li>
+{% if provisional %}<li><b>Provisional years</b>: fewer countries have reported {{ provisional|join(' and ') }} so far,
+so partner figures for {{ 'those years' if provisional|length > 1 else 'that year' }} will still change.</li>{% endif %}
+<li>Missing numbers stay missing: nothing is estimated or filled in. Every number names the table in
+<code>outputs/tables/</code> it comes from.</li>
+</ul>
+</section>
+
+<h2 id="overview">Ranking, {{ base_year }}</h2>
+{{ chart_block(overview_chart) }}
+<div class="card">
+<div class="table-wrap">
+<table>
+<thead><tr>
+{% for h in overview.headers %}<th{% if overview.numeric[loop.index0] %} class="num"{% endif %}>{{ h }}</th>{% endfor %}
+</tr></thead>
+<tbody>
+{% for row in overview.rows %}
+{% set s = sections[loop.index0] %}
+<tr>
+{% for cell in row %}
+{% if loop.index0 == 1 %}<td><a href="#{{ s.anchor }}">{{ cell }}</a>{% if s.demoted %}<br><span class="demoted">listed last: poor data</span>{% endif %}</td>
+{% elif loop.last %}<td><span class="badge {{ s.grade }}">{{ cell }}</span></td>
+{% else %}<td{% if overview.numeric[loop.index0] %} class="num"{% endif %}>{{ cell }}</td>{% endif %}
+{% endfor %}
+</tr>
+<tr class="why"><td></td><td colspan="{{ overview.headers|length - 1 }}">{{ s.why }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+<p class="source">Data: <code>outputs/tables/opportunity.parquet</code>. Each component cell shows the points it adds
+to the score, then the raw value behind it. Weights are set in <code>config/settings.yaml</code>.</p>
+</div>
+
+<nav class="toc card"><b>Product lines</b>
+<ol>{% for s in sections %}<li><a href="#{{ s.anchor }}">{{ s.name }}</a></li>{% endfor %}</ol>
+</nav>
+
+{% for s in sections %}
+<h2 id="{{ s.anchor }}">{{ s.rank }}. {{ s.name }}</h2>
+<div class="line-head">
+<div><span class="muted">Score</span> <span class="score">{{ s.score }}</span><span class="muted">/100</span></div>
+<div><span class="muted">Data quality</span> <span class="badge {{ s.grade }}">{{ s.grade }}</span></div>
+{% if s.demoted %}<div class="demoted">Listed after the other lines because its data quality is poor.</div>{% endif %}
+</div>
+<p>{{ s.why }}</p>
+<p class="muted">HS codes:
+{% for code, description, continuity in s.codes %}<b>{{ code }}</b> {{ description }} <i>({{ continuity }})</i>{% if not loop.last %}; {% endif %}{% endfor %}.
+{% if s.note %}<br>Note: {{ s.note }}{% endif %}</p>
+
+<div class="facts">
+{% for f in s.facts %}
+<div class="fact"><div class="label">{{ f.label }}</div><div class="value">{{ f.value }}</div>
+<div class="detail">{{ f.detail }}</div><div class="src">{{ f.source }}</div></div>
+{% endfor %}
+</div>
+
+{% for chart in s.charts %}{{ chart_block(chart) }}{% endfor %}
+{% if s.no_prices %}<p class="muted">{{ s.no_prices }}</p>{% endif %}
+
+<h4>Mirror check, {{ s.mirror_year }}</h4>
+<p class="muted">{{ s.mirror_note }} Egypt's figure includes freight and insurance (CIF) and the supplier's does not
+(FOB), so Egypt's is normally a little higher. Gap = (Egypt − supplier) ÷ the larger of the two.</p>
+{{ table_view(s.mirror) }}
+<p class="source">Data: <code>outputs/tables/{{ s.mirror_source }}</code></p>
+
+<h4>Data quality</h4>
+<div class="table-wrap"><table>
+<tbody>
+{% for label, value in s.quality %}<tr><td>{{ label }}</td><td class="num">{{ value }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% if s.quality_flags %}<ul class="flags">{% for f in s.quality_flags %}<li>{{ f }}</li>{% endfor %}</ul>
+{% else %}<p class="muted">No warnings.</p>{% endif %}
+{% if s.quality_codes.rows|length > 1 %}
+<details><summary>Per HS code</summary>{{ table_view(s.quality_codes) }}</details>
+{% endif %}
+<p class="source">Data: <code>outputs/tables/data_quality.parquet</code> · series = {{ s.name }} and its codes</p>
+{% endfor %}
+
+<h2 id="about">About the data</h2>
+<p>All figures come from <b>UN Comtrade</b> (United Nations Statistics Division), annual data at HS 6-digit
+level: Egypt's reported imports, and every other country's reported exports to Egypt (the mirror view).
+Source: UN Comtrade.</p>
+{{ table_view(provenance, "Who had reported each year when the data was fetched") }}
+<p class="source">Data: <code>outputs/tables/reporting.parquet</code></p>
+
+<h3>Where the numbers come from</h3>
+<p>Every number above is read from one of these tables in <code>outputs/tables/</code>, written by
+<code>radar metrics</code> and <code>radar rank</code>. Each metric is defined in <code>docs/METHOD.md</code>.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Table</th><th>What it holds</th></tr></thead>
+<tbody>
+{% for name, text in tables.items() %}<tr><td><code>{{ name }}.parquet</code></td><td>{{ text }}</td></tr>{% endfor %}
+</tbody></table></div>
+
+<h3>Limitations</h3>
+<ul>
+<li>Prices are FOB export prices. Freight, insurance, Egyptian duty and VAT are not included.</li>
+<li>Some suppliers do not report to Comtrade, or report late; their shipments appear only on Egypt's side.</li>
+<li>HS codes are broad: one code can hold products with very different prices and buyers.</li>
+<li>Annual data lags by one to two years; {% if provisional %}{{ provisional|join(' and ') }} {{ 'are' if provisional|length > 1 else 'is' }} still incomplete.{% else %}the latest year may still be revised.{% endif %}</li>
+</ul>
+<p class="muted">{{ disclaimer }}</p>
+</main>
+</body>
+</html>

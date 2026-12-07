@@ -39,8 +39,22 @@ from trade_radar.metrics import (
     latest_reported_year,
 )
 from trade_radar.normalize import View
-from trade_radar.rank import COMPONENT_LABELS, COMPONENTS, DISCLAIMER, RankInputs, money
+from trade_radar.rank import (
+    COMPONENT_LABELS,
+    COMPONENTS,
+    DISCLAIMER,
+    RankInputs,
+    component_text,
+)
 from trade_radar.rank import opportunity_table as build_opportunity_table
+from trade_radar.report.build import (
+    ReportError,
+    ReportOptions,
+    ReportTables,
+    build_report,
+    export_pngs,
+    write_report,
+)
 from trade_radar.sources import comtrade, eurostat
 from trade_radar.sources.base import HttpSource, SourceError, build_http_client
 from trade_radar.sources.comtrade import ComtradeClient, Endpoint, summarise_availability
@@ -85,7 +99,7 @@ def main(
         handlers=[RichHandler(console=console, show_path=False, show_time=False)],
         force=True,
     )
-    for noisy in ("httpx", "httpcore"):
+    for noisy in ("httpx", "httpcore", "kaleido", "choreographer", "logistro"):
         logging.getLogger(noisy).setLevel(logging.DEBUG if verbose else logging.WARNING)
     load_dotenv(Path.cwd() / ".env", override=False)
 
@@ -191,31 +205,14 @@ def _render_coverage(summary_rows: list[dict[str, object]]) -> None:
     console.print(table)
 
 
-@app.command()
-def fetch(
-    config_dir: ConfigDir = Path("config"),
-    hs: Annotated[
-        list[str] | None,
-        typer.Option("--hs", help="Only this watchlist code (repeatable). Default: all."),
-    ] = None,
-    force: Annotated[
-        bool, typer.Option("--force", help="Re-download even what is already cached.")
-    ] = False,
-    mirror: Annotated[
-        bool,
-        typer.Option("--mirror/--no-mirror", help="Also pull partner-reported exports to Egypt."),
-    ] = True,
-    preview: Annotated[
-        bool,
-        typer.Option(
-            "--preview",
-            help="Use the anonymous preview endpoint (no key; 500 records and 1 code per call). "
-            "For small trials with --hs only.",
-        ),
-    ] = False,
+def _fetch(
+    settings: Settings,
+    watchlist: Watchlist,
+    hs: list[str] | None = None,
+    force: bool = False,
+    mirror: bool = True,
+    preview: bool = False,
 ) -> None:
-    """Pull the watchlist from UN Comtrade into the cache, then rebuild the normalized table."""
-    settings, watchlist = _load_config(config_dir)
     endpoint: Endpoint = "preview" if preview else "data"
     api_key = _api_key()
     if endpoint == "data" and api_key is None:
@@ -329,6 +326,34 @@ def fetch(
     _log_comtrade_usage(http, client, quota)
 
 
+@app.command()
+def fetch(
+    config_dir: ConfigDir = Path("config"),
+    hs: Annotated[
+        list[str] | None,
+        typer.Option("--hs", help="Only this watchlist code (repeatable). Default: all."),
+    ] = None,
+    force: Annotated[
+        bool, typer.Option("--force", help="Re-download even what is already cached.")
+    ] = False,
+    mirror: Annotated[
+        bool,
+        typer.Option("--mirror/--no-mirror", help="Also pull partner-reported exports to Egypt."),
+    ] = True,
+    preview: Annotated[
+        bool,
+        typer.Option(
+            "--preview",
+            help="Use the anonymous preview endpoint (no key; 500 records and 1 code per call). "
+            "For small trials with --hs only.",
+        ),
+    ] = False,
+) -> None:
+    """Pull the watchlist from UN Comtrade into the cache, then rebuild the normalized table."""
+    settings, watchlist = _load_config(config_dir)
+    _fetch(settings, watchlist, hs=hs, force=force, mirror=mirror, preview=preview)
+
+
 # --- metrics and ranking ----------------------------------------------------------------------
 
 _RANK_INPUTS = ("growth", "concentration", "share_changes", "unit_value_summary", "data_quality")
@@ -372,10 +397,7 @@ def _check_flows_match(flows: pl.DataFrame, code_index: dict[str, CodeInfo]) -> 
     return problems
 
 
-@app.command()
-def metrics(config_dir: ConfigDir = Path("config")) -> None:
-    """Compute every metric table from the fetched data into outputs/tables/*.parquet."""
-    settings, watchlist = _load_config(config_dir)
+def _metrics(settings: Settings, watchlist: Watchlist) -> None:
     flows_path = settings.paths.data_dir / "processed" / "comtrade_flows.parquet"
     if not flows_path.exists():
         console.print(f"[bold red]{flows_path} is missing.[/] Run `radar fetch` first.")
@@ -416,37 +438,29 @@ def metrics(config_dir: ConfigDir = Path("config")) -> None:
         )
 
 
+@app.command()
+def metrics(config_dir: ConfigDir = Path("config")) -> None:
+    """Compute every metric table from the fetched data into outputs/tables/*.parquet."""
+    _metrics(*_load_config(config_dir))
+
+
 def _component_cell(row: dict[str, Any], name: str) -> str:
     score = row[f"{name}_score"]
     head = "[dim]-[/]" if score is None else f"{score:.2f}"
-    if name == "market_size":
-        raw = money(row["market_size_usd"])
-    elif name == "growth":
-        raw = "missing" if row["growth_cagr"] is None else f"{row['growth_cagr']:+.1%}/yr"
-    elif name == "diversification":
-        if row["diversification_driver"] == "share shift":
-            raw = f"{row['top_gainer']} {row['top_gain_pp']:+.1f}pp"
-        else:
-            raw = "missing" if row["hhi"] is None else f"HHI {row['hhi']:,.0f}"
-    else:
-        raw = "no data" if row["price_spread"] is None else f"{row['price_spread']:.2f}x"
-    return f"{head}\n[dim]{raw}[/]"
+    return f"{head}\n[dim]{component_text(row, name)}[/]"
 
 
 _GRADE_STYLE = {"good": "green", "fair": "yellow", "poor": "bold red"}
 
 
-@app.command()
-def rank(config_dir: ConfigDir = Path("config")) -> None:
-    """Rank the product lines by opportunity score (run `radar metrics` first)."""
-    settings, _ = _load_config(config_dir)
+def _rank(settings: Settings) -> pl.DataFrame:
+    """Build the opportunity table from the metric tables and write opportunity.parquet."""
     tables_dir = _tables_dir(settings)
     missing = [n for n in _RANK_INPUTS if not (tables_dir / f"{n}.parquet").exists()]
     if missing:
         console.print(f"[bold red]Missing tables: {', '.join(missing)}.[/] Run `radar metrics`.")
         raise typer.Exit(code=2)
     frames = {name: pl.read_parquet(tables_dir / f"{name}.parquet") for name in _RANK_INPUTS}
-    reporting = pl.read_parquet(tables_dir / "reporting.parquet")
     growth_window = settings.ranking.growth_window
     gain_window = min(settings.analysis.growth_windows)
     needed = {f"cagr_{growth_window}y"} - set(frames["growth"].columns)
@@ -465,7 +479,13 @@ def rank(config_dir: ConfigDir = Path("config")) -> None:
         settings.ranking.demote_poor_data_quality,
     )
     table.write_parquet(tables_dir / "opportunity.parquet")
+    log.info("wrote %s", tables_dir / "opportunity.parquet")
+    return table
 
+
+def _print_rank(settings: Settings, table: pl.DataFrame) -> None:
+    base_year = int(table.get_column("base_year")[0])
+    reporting = pl.read_parquet(_tables_dir(settings) / "reporting.parquet")
     weights = settings.ranking.weights.model_dump()
     view = Table(title=f"Opportunity ranking, {base_year} (component score 0-1, raw value below)")
     view.add_column("#", justify="right")
@@ -503,4 +523,85 @@ def rank(config_dir: ConfigDir = Path("config")) -> None:
             "Partner data for " + ", ".join(str(y) for y in provisional) + " is provisional."
         )
     console.print("\n" + " ".join(notes), style="italic")
-    log.info("wrote %s", tables_dir / "opportunity.parquet")
+
+
+@app.command()
+def rank(config_dir: ConfigDir = Path("config")) -> None:
+    """Rank the product lines by opportunity score (run `radar metrics` first)."""
+    settings, _ = _load_config(config_dir)
+    _print_rank(settings, _rank(settings))
+
+
+# --- report ------------------------------------------------------------------------------------
+
+Png = Annotated[
+    bool,
+    typer.Option(
+        "--png/--no-png",
+        help="Also save PNG copies of the charts in outputs/charts/ (needs Chrome or Chromium).",
+    ),
+]
+
+
+def _report(settings: Settings, watchlist: Watchlist, png: bool) -> None:
+    tables_dir = _tables_dir(settings)
+    try:
+        tables = ReportTables.load(tables_dir)
+    except ReportError as exc:
+        console.print(f"[bold red]{exc}[/]")
+        raise typer.Exit(code=2) from exc
+    options = ReportOptions(
+        title=settings.report.title,
+        chart_origins=settings.report.chart_origins,
+        price_origins=settings.report.price_origins,
+        mirror_rows=settings.report.mirror_rows,
+        summary_lines=settings.report.summary_lines,
+        weights=settings.ranking.weights.model_dump(),
+        mirror_gap_flag=settings.thresholds.mirror_gap_flag,
+        notes={p.line: p.note for p in watchlist.products if p.note},
+        generated_at=datetime.now(UTC),
+    )
+    built = build_report(tables, options)
+    html_path, summary_path = write_report(built, settings.paths.outputs_dir)
+    console.print(f"Report: {html_path}\nSummary: {summary_path}")
+    if not png:
+        return
+    try:
+        paths = export_pngs(
+            built.charts,
+            settings.paths.outputs_dir / "charts",
+            settings.report.png_width,
+            settings.report.png_height,
+        )
+    except ReportError as exc:
+        console.print(
+            f"[yellow]PNG charts were not saved:[/] {exc}. The HTML report and summary are "
+            "complete. Install Google Chrome or Chromium, or use --no-png."
+        )
+        return
+    console.print(f"Charts: {len(paths)} PNG files in {paths[0].parent}/")
+
+
+@app.command()
+def report(config_dir: ConfigDir = Path("config"), png: Png = True) -> None:
+    """Build outputs/report.html and outputs/summary.md from the tables (re-ranks first)."""
+    settings, watchlist = _load_config(config_dir)
+    _rank(settings)  # the opportunity table always matches the current settings
+    _report(settings, watchlist, png)
+
+
+@app.command()
+def run(
+    config_dir: ConfigDir = Path("config"),
+    force: Annotated[
+        bool, typer.Option("--force", help="Re-download even what is already cached.")
+    ] = False,
+    png: Png = True,
+) -> None:
+    """Everything in order: fetch (cached) -> metrics -> rank -> report."""
+    settings, watchlist = _load_config(config_dir)
+    _fetch(settings, watchlist, force=force)
+    _metrics(settings, watchlist)
+    table = _rank(settings)
+    _print_rank(settings, table)
+    _report(settings, watchlist, png)

@@ -67,3 +67,13 @@ ranking:
   # that had less than this share 3 years earlier (an incumbent taking over does not count).
   rising_origin_max_start_share: 0.05
   demote_poor_data_quality: true   # list poor-quality lines after all others, with the reason
+
+report:
+  title: "Egypt import radar"
+  chart_origins: 6                 # origins named in the share chart (max 6: validated colours);
+                                   # the rest are folded into "Other origins"
+  price_origins: 12                # largest origins shown per HS code in the price chart
+  mirror_rows: 10                  # largest origins listed in each mirror-gap table
+  summary_lines: 5                 # product lines described one by one in summary.md
+  png_width: 1100                  # PNG copies of the charts in outputs/charts/
+  png_height: 520

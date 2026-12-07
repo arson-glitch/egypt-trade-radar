@@ -94,6 +94,7 @@ def test_missing_file_gives_clear_error(tmp_path: Path) -> None:
         ),
         ("fair_from: 50", "fair_from: 90", "fair_from must not be above good_from"),
         ("growth_windows: [3, 5]", "growth_windows: [3, 3]", "distinct whole years"),
+        ("chart_origins: 6 ", "chart_origins: 7 ", r"report\.chart_origins"),
     ],
 )
 def test_bad_metric_settings_are_rejected(tmp_path: Path, old: str, new: str, message: str) -> None:
