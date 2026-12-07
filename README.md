@@ -76,8 +76,10 @@ To be completed as phases land. Known so far:
 - Egypt's net weights in Comtrade are mostly UNSD estimates, and some code-years have none
   (moassel and olive oil in 2024). Unit values ($/kg) carry these flags, and partner-reported
   (mirror) data is the cross-check.
-- Several watchlist codes are broader than the product they stand for (for example, 4010 includes
-  conveyor belts). See the watchlist review.
+- Some watchlist codes are broader than the product they stand for, because no finer official
+  code exists: 190230 (all prepared pasta, not only instant noodles), 841330 (fuel, oil and coolant
+  pumps) and 330290 (tobacco flavours plus perfume and cosmetic fragrances). Read those lines as
+  upper bounds. See the watchlist review.
 - The opportunity score ranks what to look into. It does not say what to import.
 
 ## Licence

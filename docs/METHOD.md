@@ -76,7 +76,9 @@ store the fetch time only.
   can fall short of their heading (olive oil 2022-2024). Analysis at 6-digit level states the
   share of the heading's value that the children cover.
 - **kg coverage is measured on partner rows.** A World row without kg does not mean the partners
-  lack it, and partner kg is never summed to fill a World figure.
+  lack it, and partner kg is never summed to fill a World figure. The same holds across levels: a
+  4-digit heading row can lack kg while its 6-digit rows have it (4010 and 3302 did), and 6-digit
+  kg is never summed into the heading.
 - **Non-country origins** ("... nes" areas, "Bunkers", "Areas, nes") stay in totals but are never
   ranked as suppliers. They are shown as "unallocated".
 - **The latest mirror years are incomplete** (fewer reporters). Mirror gaps for those years are

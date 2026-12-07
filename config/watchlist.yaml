@@ -3,8 +3,8 @@
 # ALWAYS quote HS codes. Unquoted, YAML reads 040210 as the octal number 16520;
 # the loader rejects unquoted codes for that reason.
 #
-# Codes reviewed against HS2012, HS2017 and HS2022 on 2026-12-07; see docs/WATCHLIST_REVIEW.md.
-# The codes are kept as proposed until Seif approves changes; `note` records each review flag.
+# Codes reviewed against HS2012, HS2017 and HS2022 on 2026-12-07; decisions applied the same day.
+# See docs/WATCHLIST_REVIEW.md. `note` records why a line is coded the way it is.
 # Reporter and years live in settings.yaml.
 
 products:
@@ -14,11 +14,14 @@ products:
   - line: Water-pipe tobacco (moassel)
     hs: ["240311"]
 
-  - line: Flavourings for moassel/food
-    hs: ["3302"]
+  - line: "Flavourings: food & drink"
+    hs: ["330210"]
+
+  - line: "Flavourings: tobacco & other industry"
+    hs: ["330290"]
     note: >-
-      Too broad. 330210 = flavourings for food/drink; 330290 = other industries
-      (tobacco flavours usually fall here). Proposal: split into two lines.
+      Tobacco flavours usually fall here, but so do fragrance mixtures for perfumes, soaps and
+      cosmetics. No finer HS6 code exists, so read the figures as an upper bound for tobacco flavours.
 
   - line: Glycerine / glycerol
     hs: ["1520", "290545"]
@@ -29,12 +32,14 @@ products:
     note: Paste, butter and powder differ in price; unit values are kept per code.
 
   - line: Milk powder
-    hs: ["040210", "040221"]
-    note: 040229 (sweetened, fat > 1.5%) is not included; add it if relevant.
+    hs: ["040210", "040221", "040229"]
+    note: Skim (040210), whole unsweetened (040221) and whole sweetened (040229) powder.
 
   - line: Instant noodles
     hs: ["190230"]
-    note: Broad. 190230 covers all cooked or prepared pasta, not only instant noodles. No finer HS6 code exists.
+    note: >-
+      Upper bound. 190230 covers all cooked or prepared pasta, not only instant noodles, and no finer
+      HS6 code exists. EU CN8 19023010 (dried prepared pasta, excl. stuffed) is closer for Phase 4.
 
   - line: Olive oil
     hs: ["1509"]
@@ -55,10 +60,12 @@ products:
 
   - line: "Car parts: water pumps"
     hs: ["841330"]
-    note: Broad. 841330 covers fuel, oil and coolant pumps for piston engines. HS6 cannot isolate water pumps.
+    note: >-
+      Upper bound. 841330 covers fuel, oil and coolant pumps for piston engines; HS6 cannot isolate
+      water pumps. EU CN8 84133080 (excl. injection pumps) is closer for Phase 4.
 
   - line: "Car parts: belts"
-    hs: ["4010"]
+    hs: ["401031", "401032", "401033", "401034", "401035", "401036", "401039"]
     note: >-
-      Too broad. 4010 includes conveyor belts (401011-401019), which are industrial.
-      Proposal: transmission belts only, 401031-401039.
+      Transmission belts only; conveyor belts (401011-401019) are left out. Still includes industrial
+      V-belts and timing belts, which HS6 cannot separate from car belts.

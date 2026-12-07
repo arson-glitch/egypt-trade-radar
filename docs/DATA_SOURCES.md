@@ -125,6 +125,8 @@ Other observations from the preview endpoint (Egypt, imports from World):
 | 2024 Egypt-reported value with no mirror row at all | 8.5%. The largest: Vietnam ($53M), "Other Europe, nes" ($18M), Ethiopia ($17M), UAE ($7M) |
 | Non-country origins in Egypt's data | "Other Europe, nes" (E19, $121M across all years), "Other Asia, nes" (S19), "Areas, nes" (_X), "Bunkers" (X1), "LAIA, nes" (A79) |
 | Mirror rows valued CIF (not FOB) | 14 rows, from Serbia, South Africa and Angola. `value_basis` records it. |
+| After the watchlist decisions (same day): do the narrower codes lose value? | No. 330210 + 330290 and 401011-401039 add up to their headings. Transmission belts are 61-76% of 4010 by year, food flavourings 28-42% of 3302. |
+| ...and kg at 6 digits? | Every 330210, 330290 and 401031-401039 World row has kg, including the years their heading rows lack it. The new 040229 has no kg in 2023. |
 
 ### Licence and attribution
 
