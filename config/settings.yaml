@@ -1,6 +1,10 @@
 # Run settings for egypt-trade-radar.
 # API facts below were checked on 2026-12-07. Sources and details: docs/DATA_SOURCES.md.
 
+paths:
+  data_dir: data          # raw cache in data/raw, normalized tables in data/processed (gitignored)
+  outputs_dir: outputs    # tables, charts, report (gitignored)
+
 reporter:
   name: Egypt
   iso3: EGY
@@ -20,9 +24,12 @@ http:
 
 comtrade:
   base_url: https://comtradeapi.un.org
-  min_seconds_between_calls: 1.2   # published free-tier limit: 1 call per second
+  min_seconds_between_calls: 2.0   # published limit is 1 call/s, but 1.6 s gaps still drew HTTP 429
   daily_call_limit: 500            # free tier, keyed data API
-  max_records_per_call: 100000     # free tier, keyed data API
+  max_records_per_call: 100000     # free tier, keyed data API; a full page is treated as truncated
+  max_codes_per_call: 50           # HS codes per data call (one year per call)
+  preview_max_records: 500         # anonymous preview endpoint (radar fetch --preview)
+  preview_min_seconds_between_calls: 3.0   # preview drew HTTP 429 at 2 s gaps, none at 3 s
 
 eurostat:
   base_url: https://ec.europa.eu/eurostat/api/comext/dissemination

@@ -55,6 +55,14 @@ class ComtradeSettings(_Strict):
     min_seconds_between_calls: float = Field(ge=0)
     daily_call_limit: int = Field(gt=0)
     max_records_per_call: int = Field(gt=0)
+    max_codes_per_call: int = Field(gt=0, le=200)
+    preview_max_records: int = Field(gt=0)
+    preview_min_seconds_between_calls: float = Field(ge=0)
+
+
+class Paths(_Strict):
+    data_dir: Path
+    outputs_dir: Path
 
 
 class EurostatSettings(_Strict):
@@ -71,6 +79,7 @@ class Thresholds(_Strict):
 
 
 class Settings(_Strict):
+    paths: Paths
     reporter: Reporter
     years: Years
     http: HttpSettings
