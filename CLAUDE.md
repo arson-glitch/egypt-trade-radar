@@ -47,7 +47,7 @@ src/trade_radar/
   hs.py reference/                    # HS hierarchy + continuity from the UNSD correlation table
   normalize.py fetch.py               # raw -> TRADE_FLOWS; `radar fetch` planning and running
   metrics.py rank.py                  # Phase 2: pure functions only
-  report/{build.py,templates/}        # Phase 3
+  report/{charts,build}.py templates/ # Phase 3: reads outputs/tables/ only, computes nothing new
   cli.py
 docs/DATA_SOURCES.md METHOD.md WATCHLIST_REVIEW.md
 tests/ + tests/fixtures/              # recorded API responses
@@ -76,6 +76,9 @@ outputs/                              # gitignored
 - HS codes in YAML are always quoted (unquoted `040210` is octal). The loader enforces this.
 - Prices per origin ($/kg) come from the **mirror view only**. Egypt's own weights are UNSD
   estimates made from value, so its $/kg is the same for every origin (`docs/METHOD.md`).
+- The report reads only `outputs/tables/` and names the table behind every number. A number the
+  report needs goes into a metric table first, never into the report code. Charts: one y-axis per
+  plot, colours from `report/charts.py:PALETTE`, a table view under every chart.
 - HS revisions: Egypt is HS2012 up to 2021 and HS2022 from 2022. Join series only per the rules in
   `docs/METHOD.md`, and never silently.
 
@@ -87,6 +90,8 @@ uv run radar sources check
 uv run radar fetch [--hs CODE] [--force] [--no-mirror] [--preview]
 uv run radar metrics                # outputs/tables/*.parquet
 uv run radar rank                   # opportunity table in the terminal
+uv run radar report [--no-png]      # outputs/report.html, summary.md, charts/*.png
+uv run radar run [--force] [--no-png]   # fetch -> metrics -> rank -> report
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run pytest

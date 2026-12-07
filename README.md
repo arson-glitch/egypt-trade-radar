@@ -1,7 +1,7 @@
 # Egypt Trade Radar
 
-> **Status: Phase 2, metrics and ranking.** `radar sources check`, `radar fetch`, `radar metrics`
-> and `radar rank` work. The HTML report comes in Phase 3.
+> **Status: Phase 3, report.** `radar run` goes from the watchlist to `outputs/report.html` and a
+> one-page `outputs/summary.md`. Eurostat Comext detail comes in Phase 4.
 
 Egypt Trade Radar answers one question for an import/export company in Cairo: *for the products we
 trade or are considering, how big is Egypt's import market, is it growing, who supplies it, and at
@@ -12,7 +12,7 @@ mirror check against partner-reported exports. It then ranks the lines by a tran
 opportunity score and writes a self-contained HTML report. Missing or unreliable data is shown as
 missing. It is never filled in.
 
-<!-- Screenshot of the report goes here in Phase 3. -->
+<!-- Screenshot of the report goes here in Phase 5. -->
 
 ## Quickstart
 
@@ -25,11 +25,15 @@ uv run radar sources check
 uv run radar fetch          # whole watchlist: ~22 calls of the 500/day free quota, cached
 uv run radar metrics        # every metric table -> outputs/tables/*.parquet
 uv run radar rank           # the opportunity ranking, with a sentence on each line
+uv run radar report         # outputs/report.html + outputs/summary.md + outputs/charts/*.png
 ```
+
+Or all of it at once: `uv run radar run` (fetch, metrics, rank, report; cached data is not
+downloaded again). The PNG copies of the charts need Google Chrome or Chromium installed; use
+`--no-png` to skip them. The report itself is one HTML file that opens offline.
 
 `radar fetch --hs 2401 --force` re-downloads one code. `--no-mirror` skips partner-reported data.
 `--preview --hs 240311` tries one code without a key, using the anonymous preview endpoint.
-Commands still to come: `radar report` and `radar run`.
 
 Downloads are cached in `data/raw/` (one Parquet file per source, reporter, partner, HS code,
 year and flow). The normalized table is written to `data/processed/comtrade_flows.parquet`. Both
@@ -39,8 +43,9 @@ are gitignored.
 
 - `config/watchlist.yaml`: product lines and their HS codes. Quote every code.
 - `config/settings.yaml`: reporter, years, API limits, flag thresholds, and the metric and ranking
-  settings (growth windows, data-quality weights, opportunity-score weights). Every metric is
-  defined in [docs/METHOD.md](docs/METHOD.md).
+  settings (growth windows, data-quality weights, opportunity-score weights), and what the report
+  shows (`report:`). Every metric, and how the report presents it, is defined in
+  [docs/METHOD.md](docs/METHOD.md).
 
 ## Data sources and attribution
 

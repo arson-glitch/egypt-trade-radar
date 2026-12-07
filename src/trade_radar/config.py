@@ -137,6 +137,16 @@ class RankingSettings(_Strict):
     demote_poor_data_quality: bool
 
 
+class ReportSettings(_Strict):
+    title: str = Field(min_length=1)
+    chart_origins: int = Field(ge=1, le=6)  # the chart palette has six validated colours
+    price_origins: int = Field(ge=2, le=40)
+    mirror_rows: int = Field(ge=1, le=50)
+    summary_lines: int = Field(ge=1, le=20)
+    png_width: int = Field(ge=300, le=4000)
+    png_height: int = Field(ge=200, le=4000)
+
+
 class Settings(_Strict):
     paths: Paths
     reporter: Reporter
@@ -148,6 +158,7 @@ class Settings(_Strict):
     analysis: Analysis
     data_quality: DataQualitySettings
     ranking: RankingSettings
+    report: ReportSettings
 
     @model_validator(mode="after")
     def _ranking_window_is_computed(self) -> Settings:

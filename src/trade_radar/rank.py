@@ -236,6 +236,21 @@ def money(value: float | None) -> str:
     return f"${value:,.0f}"
 
 
+def component_text(row: Mapping[str, Any], name: str) -> str:
+    """The raw value behind one component, as the terminal and the report show it."""
+    if name == "market_size":
+        return money(row["market_size_usd"])
+    if name == "growth":
+        if row["growth_cagr"] is None:
+            return f"missing ({row['growth_status']})"
+        return f"{row['growth_cagr']:+.1%}/yr"
+    if name == "diversification":
+        if row["diversification_driver"] == "share shift":
+            return f"{row['top_gainer']} {row['top_gain_pp']:+.1f}pp"
+        return "missing" if row["hhi"] is None else f"HHI {row['hhi']:,.0f}"
+    return "no data" if row["price_spread"] is None else f"{row['price_spread']:.2f}x"
+
+
 def explain(
     r: Mapping[str, Any],
     weights: Mapping[str, float],
