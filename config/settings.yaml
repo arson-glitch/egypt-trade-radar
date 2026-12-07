@@ -1,0 +1,38 @@
+# Run settings for egypt-trade-radar.
+# API facts below were checked on 2026-12-07. Sources and details: docs/DATA_SOURCES.md.
+
+reporter:
+  name: Egypt
+  iso3: EGY
+  comtrade_code: 818   # UN M49 code, used by UN Comtrade
+  eurostat_code: EG    # partner code in Eurostat Comext
+
+years:
+  start: 2015
+  end: latest          # "latest" = newest year the source has published, or a fixed year e.g. 2024
+
+http:
+  timeout_seconds: 60
+  max_retries: 5
+  backoff_base_seconds: 2
+  backoff_max_seconds: 60   # a server asking us to wait longer than this is treated as a hard failure
+  user_agent: "egypt-trade-radar/0.1 (open-source research tool)"
+
+comtrade:
+  base_url: https://comtradeapi.un.org
+  min_seconds_between_calls: 1.2   # published free-tier limit: 1 call per second
+  daily_call_limit: 500            # free tier, keyed data API
+  max_records_per_call: 100000     # free tier, keyed data API
+
+eurostat:
+  base_url: https://ec.europa.eu/eurostat/api/comext/dissemination
+  dataset: DS-045409               # "EU trade since 1988 by HS2-4-6 and CN8"
+  reporter: EU27_2020
+  min_seconds_between_calls: 1.0   # no published limit; stay polite
+  probe_months: 12                 # how far back `radar sources check` looks for the latest month
+
+thresholds:
+  # Mirror gap = (Egypt-reported imports - partner-reported exports) / max(both). Flag above this.
+  mirror_gap_flag: 0.25
+  # Unit values are marked unreliable when usable kg covers less than this share of import value.
+  min_quantity_coverage: 0.80
