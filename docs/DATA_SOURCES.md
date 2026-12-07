@@ -30,6 +30,7 @@ the current latest periods.
 | Purpose | Endpoint | Auth |
 |---|---|---|
 | Data availability (periods, HS version, release dates) | `GET /public/v1/getDA/C/{A\|M}/HS?reporterCode=818` | none |
+| Every reporter's annual datasets (`radar fetch`, for mirror gaps and provisional years) | `GET /public/v1/getDA/C/A/HS` (no filter: one call, about 5,500 records, 2.9 MB) | none |
 | Key check (`radar sources check`) | `GET /data/v1/getDA/C/A/HS?reporterCode=818` | key |
 | Trade data (`radar fetch`) | `GET /data/v1/get/C/A/HS?period=Y&flowCode=…&cmdCode=c1,c2,…&includeDesc=true&breakdownMode=classic&maxRecords=100000` plus `reporterCode` and/or `partnerCode` | key |
 | Preview (no key; exploration only) | `GET /public/v1/preview/C/A/HS?...` | none |
@@ -127,6 +128,19 @@ Other observations from the preview endpoint (Egypt, imports from World):
 | Mirror rows valued CIF (not FOB) | 14 rows, from Serbia, South Africa and Angola. `value_basis` records it. |
 | After the watchlist decisions (same day): do the narrower codes lose value? | No. 330210 + 330290 and 401011-401039 add up to their headings. Transmission belts are 61-76% of 4010 by year, food flavourings 28-42% of 3302. |
 | ...and kg at 6 digits? | Every 330210, 330290 and 401031-401039 World row has kg, including the years their heading rows lack it. The new 040229 has no kg in 2023. |
+
+### Phase 2 checks (2026-12-07)
+
+| Check | Result |
+|---|---|
+| Can Egypt's own weights give a price per origin? | **No.** Every Egypt-reported weight is a UNSD estimate made from the value with one standard unit value per code and year. In all 385 Egypt-reported 6-digit code-years, $/kg differs by less than 1% between origins. Example: brakes 870830 in 2023, all 48 origins at $9.30/kg, while the partners' own data ranges from $2.19/kg (Turkey) to $20.78/kg (Czechia). Prices per origin come from the mirror view (FOB). |
+| Mirror weights | 13% of partner-reported rows with a weight are flagged as estimated. They are left out of prices. |
+| Countries reporting each year (all-reporter availability) | 169-183 a year for 2015-2023, **150 for 2024 and 131 for 2025**. Partner data for 2024 and 2025 is provisional. |
+| Partner codes in both views | Origin codes are the same in Egypt's partner list and in the reporters' list. Every mirror reporter-year appears in the availability list. |
+| Non-country partner codes | 21 codes, from `partnerAreas.json`: World, Bunkers, Free Zones, Special Categories, Neutral Zone and every "..., nes" area. ISO letters do not identify them: Kosovo is `_KS` and "Europe EU, nes" is `MCO`. |
+| Largest Egypt-reported origins that never report to Comtrade (2015-2025, watchlist codes) | Viet Nam ($125M), Ethiopia ($37M), Syria ($14M), UAE in 2024-2025 ($13M), Bangladesh ($13M), Ghana ($11M) |
+| Largest mirror gaps (2023, by line) | Food flavourings: Ireland reports $143M of exports to Egypt, while Egypt records $4M from Ireland. Raw tobacco: partners report $198M in total, Egypt $61M (Brazil alone: $68M against $0.02M). Car parts: the totals agree within 5-33%, but the split by origin often does not. |
+| Website | `comtradeplus.un.org/TradeFlow` links now redirect to `comtrade.un.org/en/trade-statistics`. One code and one year per query without an account. See METHOD.md, "Checking a number by hand". |
 
 ### Licence and attribution
 

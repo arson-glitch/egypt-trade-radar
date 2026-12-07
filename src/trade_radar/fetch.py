@@ -15,6 +15,7 @@ import logging
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 
 import polars as pl
 
@@ -24,9 +25,57 @@ from trade_radar.normalize import View, load_cached, normalize_comtrade
 from trade_radar.schemas import TRADE_FLOWS_DTYPES, empty_frame
 from trade_radar.sources import comtrade
 from trade_radar.sources.base import SourceError
-from trade_radar.sources.comtrade import ComtradeClient, Endpoint, Flow, records_to_frame
+from trade_radar.sources.comtrade import (
+    AvailabilityRecord,
+    ComtradeClient,
+    Endpoint,
+    Flow,
+    records_to_frame,
+)
 
 log = logging.getLogger(__name__)
+
+
+AVAILABILITY_DTYPES: Mapping[str, pl.DataType] = {
+    "period": pl.Int64(),
+    "reporter_code": pl.Int64(),
+    "classification_code": pl.String(),
+    "total_records": pl.Int64(),
+    "first_released": pl.Datetime("us"),
+    "last_released": pl.Datetime("us"),
+    "fetched_at": pl.Datetime("us", "UTC"),
+}
+
+
+def availability_path(data_dir: Path) -> Path:
+    """Where ``radar fetch`` keeps every reporter's annual Comtrade datasets."""
+    return data_dir / "raw" / comtrade.SOURCE / "availability_annual.parquet"
+
+
+def availability_frame(records: Sequence[AvailabilityRecord], fetched_at: datetime) -> pl.DataFrame:
+    """One row per reporter and year with annual HS data. Comtrade timestamps carry no zone."""
+    rows = [
+        {
+            "period": r.period,
+            "reporter_code": r.reporter_code,
+            "classification_code": r.classification_code,
+            "total_records": r.total_records,
+            "first_released": r.first_released.replace(tzinfo=None),
+            "last_released": r.last_released.replace(tzinfo=None),
+            "fetched_at": fetched_at,
+        }
+        for r in records
+    ]
+    return pl.DataFrame(rows, schema=pl.Schema(AVAILABILITY_DTYPES)).sort("period", "reporter_code")
+
+
+def load_availability(data_dir: Path) -> pl.DataFrame:
+    path = availability_path(data_dir)
+    if not path.exists():
+        raise SourceError(
+            comtrade.SOURCE, f"{path} is missing: run `radar fetch` to record who reported when"
+        )
+    return pl.read_parquet(path)
 
 
 def _code_or_all(code: int | None) -> str:

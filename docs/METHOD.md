@@ -1,8 +1,8 @@
 # Method
 
-> Phase 1 draft. Data handling rules are settled. Metric definitions (growth, shares, unit
-> values, HHI, mirror gap, data quality, opportunity score) are completed in Phase 2, each with a
-> formula, a worked example and its caveats.
+> Phase 2. Data handling rules and every metric are defined here, each with a formula, a worked
+> example and its caveats. The worked examples are also unit tests (`tests/test_metrics.py`,
+> `tests/test_rank.py`).
 
 ## Ground rules
 
@@ -83,6 +83,195 @@ store the fetch time only.
   ranked as suppliers. They are shown as "unallocated".
 - **The latest mirror years are incomplete** (fewer reporters). Mirror gaps for those years are
   marked provisional.
+- **Egypt's own weights cannot price anything** (found at the start of Phase 2). UNSD estimated
+  every Egypt-reported weight from its value with one standard unit value per HS code and year.
+  In all 385 Egypt-reported 6-digit code-years, $/kg differs by less than 1% between origins (brakes
+  870830 in 2023: all 48 origins at $9.30/kg). Partners' own export data for the same code and year
+  ranges from $2.19/kg (Turkey) to $20.78/kg (Czechia). **Prices per origin therefore come from
+  the mirror view only**, and are FOB export prices, not landed (CIF) prices. Egypt-reported kg
+  are still shown as volumes, labelled "UNSD estimate".
+
+## Metrics (`src/trade_radar/metrics.py`)
+
+All metric functions are pure: data in, tables out. `radar metrics` writes every table to
+`outputs/tables/*.parquet`.
+
+### Series, base year and windows
+
+- A **series** is either one HS code (`series_level = "code"`: every watchlist code and every
+  6-digit code under a 4-digit watchlist heading) or one product line (`series_level = "line"`).
+  A line adds up its watchlist codes' own rows, never their children (see the rules above).
+- The **base year T** is the latest year Egypt has reported (`years.end: latest`), or the fixed
+  `years.end`. **Windows** are `analysis.growth_windows` (3 and 5 years): T is compared with T-3
+  and T-5.
+- A window **crosses the HS revision** when it starts before and ends on or after the first
+  HS2022 year (2022, read from Comtrade's availability list). A series labelled `break` gets no
+  value over such a window (`hs_break`). One labelled `minor_break` gets a value with the flag
+  `minor_break`. A line takes the worst label of its watchlist codes.
+- **Countries vs unallocated areas.** Comtrade partner codes that are not countries are kept in
+  totals but never ranked as suppliers: World (0), Bunkers (837), Free Zones (838), Special
+  Categories (839), Neutral Zone (536) and every "..., nes" area (129, 221, 290, 471, 472, 473,
+  490, 492, 527, 568, 577, 636, 637, 697, 879, 899). List checked against Comtrade's
+  `partnerAreas.json` on 2026-12-07. "Other Asia, nes" (490) is generally understood to carry
+  Taiwan's trade, which Comtrade does not show separately. It is not relabelled here.
+- **Provisional partner years.** Comtrade's availability list (all reporters, one public call per
+  `radar fetch`) gives the number of countries that have reported each year. A year is
+  provisional when that number is below `analysis.provisional_reporter_share` (0.95) of the median
+  over the analysis years. On 2026-12-07: about 170-183 countries a year for 2015-2023, 150 for
+  2024 and 131 for 2025, so 2024 and 2025 are provisional.
+
+### Market size and growth (`market_by_year`, `growth`)
+
+- **Value** = Egypt-reported import value from World, USD. For a line it is the sum over its
+  watchlist codes, and it is missing if any code has no World row that year.
+- **Volume** = Egypt-reported World kg (a UNSD estimate, labelled). Missing if any code lacks kg.
+  The partner-reported total (`mirror_value_usd`) is shown next to it for comparison.
+- **CAGR over n years** = (V_T / V_{T-n})^(1/n) - 1. Missing if either value is missing or
+  V_{T-n} <= 0. Worked example: V_2020 = 100, V_2025 = 161.05 gives 1.6105^(1/5) - 1 = **10.0%**
+  a year. The same formula on Egypt's kg gives **volume growth** (`kg_cagr_*`), labelled as a UNSD
+  estimate.
+- Caveat: values are in current USD. Growth includes price changes and the dollar's moves against
+  the exporters' currencies. Volume growth separates the two: cocoa's +25% a year in value over
+  2020-2025 is -2.5% a year in volume, so it is a price story.
+
+### Supplier shares (`origin_shares`, `share_changes`)
+
+- **Share** of an origin in a year = its Egypt-reported value / the sum of all partner rows for the
+  series that year (unallocated areas included in the denominator).
+- **Change in share** over n years = 100 x (share_T - share_{T-n}), in percentage points.
+  Comtrade publishes no zero rows, so an origin with no row in a year in which the series has
+  imports had **no recorded imports**: its share that year is 0 and it is marked `new_since_Ny`.
+  If the series itself has no imports that year, the share is missing, not 0. Worked example:
+  20% in 2022 and 35% in 2025 is **+15.0 pp** over 3 years.
+- `share_changes` lists every country origin present in T, T-3 or T-5 (so origins that dropped
+  out are shown too), ranked by share in T. The top `analysis.top_origins` (10) are marked.
+
+### Concentration (`concentration`)
+
+- **HHI** = sum of squared shares in percent, over **country** origins only, with shares
+  recomputed on the allocated (country) value: 0 to 10,000. The unallocated share is reported
+  next to it. **Effective number of suppliers** = 10,000 / HHI.
+- Worked example: shares 50%, 30%, 20% give 2,500 + 900 + 400 = **3,800**, about 2.6 equal-sized
+  suppliers. A single origin gives 10,000 and 1 supplier.
+- Reading aid (US merger guidelines, 2023): below 1,000 is unconcentrated, 1,000-1,800 moderately
+  concentrated, above 1,800 highly concentrated. Not used in any score.
+
+### Unit values (`unit_values`, `unit_value_summary`)
+
+- From the **mirror view only** (see "Egypt's own weights cannot price anything" above), per HS
+  code, year and origin: **unit value** = partner-reported export value / kg, in USD per kg. Most
+  partners value exports FOB, so this is a price at the origin's border, before freight and
+  insurance to Egypt. `value_basis` records CIF where a partner uses it.
+- Status of each origin's unit value: `ok`, `no_kg` (weight missing or zero, or the quantity is in
+  a unit that is not kg), or `estimated_kg` (the partner's weight is itself an estimate). Only
+  `ok` counts as reliable. The other numbers are kept in the table and marked, never used.
+- An origin **counts for the summary** (`in_price_summary`) when its unit value is reliable and
+  it supplies at least `analysis.min_origin_share_for_prices` (1%) of the code's partner-reported
+  value that year. This keeps sample-sized shipments out. In 2025, 16 of 27 origins of belts
+  401031 shipped under a tonne. For belts 401036, the small shippers alone move the spread across
+  origins from 1.8x to 7.9x.
+- **Summary per code and year**, over the origins that count, each counted once: median, min and
+  max unit value, and the quartiles P25 and P75 (linear interpolation, as in spreadsheets).
+  **Price spread** = P75 / P25: how far apart the cheaper and dearer suppliers' prices are.
+- **Where the volume is bought** (`kg_p25_uv`, `kg_p50_uv`, `kg_p75_uv`): kg-weighted quartiles.
+  The kg-weighted q-quantile is the unit value of the first origin, in ascending price order, at
+  which the cumulative kg reaches the share q of total kg. It is not used for the spread: when one
+  origin ships more than half the volume, it collapses to that origin's price.
+- The summary is **reliable** when at least `analysis.min_origins_for_prices` (3) origins count
+  and the reliable origins cover at least `thresholds.min_quantity_coverage` (80%) of the
+  partner-reported value.
+- Worked example: A sells 600 kg at $2/kg, B 300 kg at $3/kg, C 100 kg at $8/kg. Across origins,
+  P25 = **$2.50** and P75 = **$5.50**, so the spread is **2.2x**. Median $3.00, min $2.00 (A), max
+  $8.00 (C). By volume, cumulative kg shares are 0.6, 0.9 and 1.0, so kg-weighted P25 = P50 =
+  $2.00 and P75 = $3.00.
+- Caveat: a 4-digit heading mixes products with different prices (green and roasted coffee).
+  Read prices per 6-digit code; the ranking uses 6-digit codes only.
+
+### Mirror gap (`mirror_gaps`)
+
+- Per series (watchlist codes and lines), year and **country** origin: R = Egypt-reported imports
+  from the origin, M = the origin's reported exports to Egypt.
+  **Gap = (R - M) / max(R, M)**, from -1 to +1. Flagged when |gap| > `thresholds.mirror_gap_flag`
+  (0.25).
+- No row on one side, while that side reported the year, means nothing was recorded: R or M is 0
+  and the gap is +1 (`egypt_only`) or -1 (`partner_only`). An origin that did not report to
+  Comtrade at all that year has M missing and no gap (`partner_not_reporting`), so it is never
+  counted as a mismatch.
+- Worked example: R = 120 (CIF), M = 100 (FOB) gives +0.17, not flagged. R = 50, M = 100 gives
+  -0.50, flagged.
+- Caveat: R is CIF and M is FOB, so a small positive gap is normal. Large gaps can mean
+  under-invoicing, re-exports through hubs, misclassification or plain errors. The table flags
+  them and does not say which.
+
+### Data quality (`data_quality`)
+
+Per watchlist code and per line, over the 5-year window T-5..T. Three components, each 0 to 1:
+
+| Component | Definition |
+|---|---|
+| `years` | years with an Egypt-reported value / years in the window |
+| `quantity` | partner-reported value with reliable kg / all partner-reported value |
+| `mirror` | over origins with a mirror check: sum of max(R, M) where the gap is within the threshold / the same sum over all checked origins |
+
+**Score** = 100 x the weighted mean of the available components (weights in
+`data_quality.weights`, equal by default). A component that cannot be computed is left out and
+named in the flags. **Grade**: good from `data_quality.good_from` (75), fair from
+`data_quality.fair_from` (50), poor below. Flags name every problem in words: missing years, low
+kg coverage, mirror mismatches, HS breaks and provisional years.
+
+The table also gives `mirror_total_gap`: the gap between the sums of R and M over the checked
+origins. Totals can agree while the split by origin does not. For water pumps, 66% of checked
+trade differs by origin, yet the totals differ by 0%. In that case the market size is solid, but
+the supplier shares are uncertain.
+
+Worked example: years 6/6 = 1.0, quantity 0.9, mirror 0.6 give 100 x 2.5 / 3 = **83.3, good**.
+
+## Opportunity score (`src/trade_radar/rank.py`)
+
+The score ranks **what to look into**. It does not say what to import.
+
+Per product line, with base year T. Four components, each turned into a **percentile rank among
+the watchlist lines**: (rank - 1) / (n - 1), where the smallest value gets 0 and the largest
+gets 1, and ties share the average rank. A component that only one line has gets 0.5. Scores are
+therefore relative to the watchlist.
+
+| Component | Raw metric | Higher is better because |
+|---|---|---|
+| `market_size` | Egypt-reported import value in T | a bigger market |
+| `growth` | CAGR over `ranking.growth_window` (5) years | a growing market |
+| `diversification` | the better of: low HHI in T, or the largest 3-year share gain by a **rising origin** (one with less than `ranking.rising_origin_max_start_share`, 5%, of the line three years earlier) | no lock-in by one supplier, or buyers visibly switching to a new one. An incumbent taking over (Jordan in moassel, 27% to 93%) does not count. |
+| `price_spread` | value-weighted mean price spread (P75/P25) of the line's reliable 6-digit codes in T | origins sell at very different prices: room to source better |
+
+**Total** = 100 x sum(weight x component) / sum(weights of the available components). Weights are
+in `ranking.weights`. A missing component is named in the flags, never treated as 0. Each
+component's **points** (`*_points`) are its part of the total, so the points add up to the score.
+
+Worked example: weights 0.3, 0.3, 0.2, 0.2 and components 1.0, 0.5, 0.75 and missing give
+100 x (0.3 + 0.15 + 0.15) / 0.8 = **75**.
+
+Lines with **poor data quality** are listed after all other lines (`ranking.demote_poor_data_quality`),
+with their score and the reason shown. Each line gets one sentence that states its raw numbers,
+its strongest and weakest component, and its data quality.
+
+## Checking a number by hand
+
+Every Comtrade figure can be checked on the UN Comtrade website without an account (one code and
+one year per query). The query is in the link. The old `comtradeplus.un.org/TradeFlow` links now
+redirect here:
+
+```
+https://comtrade.un.org/en/trade-statistics?freq=A&flow=M&cmd=<HS code>&partner=0&reporter=818&period=<year>&aggregate=NONE&breakdown=PLUS
+```
+
+- Egypt's imports from the world: `flow=M`, `reporter=818`, `partner=0`.
+- Egypt's imports from one country: `partner=<country code>`, e.g. 156 for China.
+- That country's own exports to Egypt (the mirror side): `flow=X`, `reporter=<country code>`,
+  `partner=818`.
+
+Checked on 2026-12-07 for brakes (870830) in 2024. The website shows Egypt's imports at
+$47,965,018 with an estimated net weight of 5,350,016 kg, and China's exports to Egypt at
+$32,533,592 and 11,001,608 kg. These are the figures in `market_by_year`, `mirror_gaps` and
+`unit_values`.
 
 ## Units
 

@@ -121,7 +121,9 @@ class FakeComtrade:
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
         if path == "/public/v1/getDA/C/A/HS":
-            return httpx.Response(200, content=fixture_bytes("comtrade/getda_annual_egy.json"))
+            if "reporterCode" in request.url.params:
+                return httpx.Response(200, content=fixture_bytes("comtrade/getda_annual_egy.json"))
+            return httpx.Response(200, content=fixture_bytes("comtrade/getda_annual_all.json"))
         if path == "/data/v1/get/C/A/HS":
             self.trade_requests.append(request)
             params = request.url.params
