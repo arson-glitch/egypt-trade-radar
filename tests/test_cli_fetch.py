@@ -113,3 +113,59 @@ def test_unknown_hs_code(workspace: Path, monkeypatch: pytest.MonkeyPatch) -> No
     code, output, _ = _run(monkeypatch, workspace, "--hs", "0901")
     assert code == 2
     assert "Not watchlist codes: 0901" in output
+
+
+def _invoke(*args: str) -> tuple[int, str]:
+    result = runner.invoke(cli.app, list(args), env={"COLUMNS": "200"})
+    return result.exit_code, result.output
+
+
+def test_fetch_stores_every_reporters_availability(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    code, output, _ = _run(monkeypatch, workspace)
+    assert code == 0, output
+    reporters = pl.read_parquet(Path("data/raw/comtrade/availability_annual.parquet"))
+    assert reporters.get_column("reporter_code").n_unique() > 1  # not only Egypt
+    assert 818 in reporters.get_column("reporter_code").to_list()
+
+
+def test_metrics_then_rank(workspace: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _run(monkeypatch, workspace)
+    code, output = _invoke("metrics", "--config-dir", str(workspace))
+    assert code == 0, output
+    assert "base year 2024" in output
+    tables = Path("outputs/tables")
+    for name in ("market_by_year", "growth", "share_changes", "mirror_gaps", "data_quality"):
+        assert (tables / f"{name}.parquet").exists()
+
+    code, output = _invoke("rank", "--config-dir", str(workspace))
+    assert code == 0, output
+    assert "Water-pipe tobacco (moassel)" in output
+    assert "It does not say what to import." in output
+    ranking = pl.read_parquet(tables / "opportunity.parquet")
+    assert ranking.get_column("rank").to_list() == [1, 2]
+    assert ranking.get_column("why").str.starts_with("Rank ").all()
+
+
+def test_metrics_needs_a_fetch_first(workspace: Path) -> None:
+    code, output = _invoke("metrics", "--config-dir", str(workspace))
+    assert code == 2
+    assert "Run `radar fetch` first" in output
+
+
+def test_rank_needs_metrics_first(workspace: Path) -> None:
+    code, output = _invoke("rank", "--config-dir", str(workspace))
+    assert code == 2
+    assert "Run `radar metrics`" in output
+
+
+def test_metrics_refuses_data_from_another_watchlist(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _run(monkeypatch, workspace)
+    watchlist = {"products": [{"line": "Moassel renamed", "hs": ["240311"]}]}
+    (workspace / "watchlist.yaml").write_text(yaml.safe_dump(watchlist), encoding="utf-8")
+    code, output = _invoke("metrics", "--config-dir", str(workspace))
+    assert code == 2
+    assert "does not match the watchlist" in output

@@ -74,6 +74,8 @@ outputs/                              # gitignored
   (Comtrade: 500 calls/day, 100k records/call, 1 call/s).
 - API keys go in headers only, never in URLs or logs.
 - HS codes in YAML are always quoted (unquoted `040210` is octal). The loader enforces this.
+- Prices per origin ($/kg) come from the **mirror view only**. Egypt's own weights are UNSD
+  estimates made from value, so its $/kg is the same for every origin (`docs/METHOD.md`).
 - HS revisions: Egypt is HS2012 up to 2021 and HS2022 from 2022. Join series only per the rules in
   `docs/METHOD.md`, and never silently.
 
@@ -83,6 +85,8 @@ outputs/                              # gitignored
 uv sync
 uv run radar sources check
 uv run radar fetch [--hs CODE] [--force] [--no-mirror] [--preview]
+uv run radar metrics                # outputs/tables/*.parquet
+uv run radar rank                   # opportunity table in the terminal
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run pytest

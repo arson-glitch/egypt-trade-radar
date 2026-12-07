@@ -43,3 +43,27 @@ thresholds:
   mirror_gap_flag: 0.25
   # Unit values are marked unreliable when usable kg covers less than this share of import value.
   min_quantity_coverage: 0.80
+
+analysis:
+  growth_windows: [3, 5]           # years; CAGR and share changes compare the base year with T-3 and T-5
+  top_origins: 10                  # origins marked as top suppliers in share tables
+  min_origins_for_prices: 3        # a price summary needs this many origins with reliable kg
+  min_origin_share_for_prices: 0.01  # an origin counts for price summaries from 1% of the code's value
+                                     # (keeps sample-sized shipments out of medians and spreads)
+  # A year's partner (mirror) data is provisional when fewer countries have reported it than
+  # this share of the median year. On 2026-12-07 this marks 2024 (150 countries) and 2025 (131).
+  provisional_reporter_share: 0.95
+
+data_quality:
+  weights: {years: 1.0, quantity: 1.0, mirror: 1.0}   # see docs/METHOD.md, "Data quality"
+  good_from: 75
+  fair_from: 50
+
+ranking:
+  # Opportunity score: each component is a percentile rank among the watchlist lines (0-1).
+  weights: {market_size: 0.30, growth: 0.30, diversification: 0.20, price_spread: 0.20}
+  growth_window: 5                 # must be one of analysis.growth_windows
+  # Diversification also rewards a rising origin: the largest 3-year share gain by an origin
+  # that had less than this share 3 years earlier (an incumbent taking over does not count).
+  rising_origin_max_start_share: 0.05
+  demote_poor_data_quality: true   # list poor-quality lines after all others, with the reason

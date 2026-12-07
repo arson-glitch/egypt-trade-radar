@@ -81,3 +81,25 @@ def test_end_year_before_start_is_rejected(tmp_path: Path) -> None:
 def test_missing_file_gives_clear_error(tmp_path: Path) -> None:
     with pytest.raises(ConfigError, match="Cannot read config file"):
         load_settings(tmp_path / "nope.yaml")
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ("growth_window: 5 ", "growth_window: 4 ", r"must be one of analysis\.growth_windows"),
+        (
+            "weights: {market_size: 0.30, growth: 0.30, diversification: 0.20, price_spread: 0.20}",
+            "weights: {market_size: 0, growth: 0, diversification: 0, price_spread: 0}",
+            "at least one ranking weight",
+        ),
+        ("fair_from: 50", "fair_from: 90", "fair_from must not be above good_from"),
+        ("growth_windows: [3, 5]", "growth_windows: [3, 3]", "distinct whole years"),
+    ],
+)
+def test_bad_metric_settings_are_rejected(tmp_path: Path, old: str, new: str, message: str) -> None:
+    text = (CONFIG_DIR / "settings.yaml").read_text(encoding="utf-8")
+    assert old in text
+    path = tmp_path / "settings.yaml"
+    path.write_text(text.replace(old, new), encoding="utf-8")
+    with pytest.raises(ConfigError, match=message):
+        load_settings(path)

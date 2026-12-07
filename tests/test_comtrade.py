@@ -122,6 +122,17 @@ def test_availability_uses_public_endpoint(make_source: MakeSource) -> None:
     assert records[-1].period == 202608
 
 
+def test_availability_for_every_reporter_sends_no_reporter_filter(make_source: MakeSource) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert "reporterCode" not in request.url.params
+        return httpx.Response(200, content=fixture_bytes("comtrade/getda_annual_all.json"))
+
+    source, _ = make_source(handler)
+    records = ComtradeClient(source, BASE, api_key=None).availability(None, "A")
+    assert len({r.reporter_code for r in records}) > 1
+    assert {r.period for r in records if r.reporter_code == 818} >= {2021, 2022}
+
+
 # --- trade records -------------------------------------------------------------------------
 
 

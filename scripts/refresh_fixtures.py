@@ -94,12 +94,30 @@ def _trim_availability(payload: dict[str, Any], keep_last: int) -> dict[str, Any
     return payload
 
 
+def _trim_to_moassel(payload: dict[str, Any]) -> dict[str, Any]:
+    codes = {EGYPT}
+    for path in sorted((FIXTURES / "comtrade").glob("trade_*240311*.json")):
+        for record in json.loads(path.read_text(encoding="utf-8"))["data"]:
+            codes |= {record["reporterCode"], record["partnerCode"]}
+    payload["data"] = [
+        r for r in payload["data"] if r["reporterCode"] in codes and 2015 <= r["period"] <= 2025
+    ]
+    payload["count"] = len(payload["data"])
+    return payload
+
+
 def record_comtrade(client: httpx.Client) -> None:
     annual = _get(client, f"{COMTRADE}/public/v1/getDA/C/A/HS", params={"reporterCode": EGYPT})
     annual.raise_for_status()
     _write_json(
         FIXTURES / "comtrade" / "getda_annual_egy.json", _trim_availability(annual.json(), 14)
     )
+
+    # Every reporter's annual datasets (radar fetch stores this to tell "did not report" apart from
+    # "reported no trade"). Trimmed to Egypt and the countries in the moassel trade fixtures.
+    everyone = _get(client, f"{COMTRADE}/public/v1/getDA/C/A/HS")
+    everyone.raise_for_status()
+    _write_json(FIXTURES / "comtrade" / "getda_annual_all.json", _trim_to_moassel(everyone.json()))
 
     monthly = _get(client, f"{COMTRADE}/public/v1/getDA/C/M/HS", params={"reporterCode": EGYPT})
     monthly.raise_for_status()

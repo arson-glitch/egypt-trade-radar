@@ -78,6 +78,65 @@ class Thresholds(_Strict):
     min_quantity_coverage: float = Field(ge=0, le=1)
 
 
+class Analysis(_Strict):
+    growth_windows: tuple[int, ...] = Field(min_length=1)
+    top_origins: int = Field(ge=1, le=50)
+    min_origins_for_prices: int = Field(ge=2)
+    min_origin_share_for_prices: float = Field(ge=0, lt=1)
+    provisional_reporter_share: float = Field(gt=0, le=1)
+
+    @field_validator("growth_windows")
+    @classmethod
+    def _windows_positive_unique(cls, value: tuple[int, ...]) -> tuple[int, ...]:
+        if any(n < 1 for n in value) or len(set(value)) != len(value):
+            raise ValueError(f"growth windows must be distinct whole years >= 1, got {list(value)}")
+        return tuple(sorted(value))
+
+
+class DataQualityWeights(_Strict):
+    years: float = Field(ge=0)
+    quantity: float = Field(ge=0)
+    mirror: float = Field(ge=0)
+
+    @model_validator(mode="after")
+    def _some_weight(self) -> DataQualityWeights:
+        if self.years + self.quantity + self.mirror <= 0:
+            raise ValueError("at least one data-quality weight must be above 0")
+        return self
+
+
+class DataQualitySettings(_Strict):
+    weights: DataQualityWeights
+    good_from: float = Field(ge=0, le=100)
+    fair_from: float = Field(ge=0, le=100)
+
+    @model_validator(mode="after")
+    def _grades_ordered(self) -> DataQualitySettings:
+        if self.fair_from > self.good_from:
+            raise ValueError("data_quality.fair_from must not be above good_from")
+        return self
+
+
+class RankWeights(_Strict):
+    market_size: float = Field(ge=0)
+    growth: float = Field(ge=0)
+    diversification: float = Field(ge=0)
+    price_spread: float = Field(ge=0)
+
+    @model_validator(mode="after")
+    def _some_weight(self) -> RankWeights:
+        if self.market_size + self.growth + self.diversification + self.price_spread <= 0:
+            raise ValueError("at least one ranking weight must be above 0")
+        return self
+
+
+class RankingSettings(_Strict):
+    weights: RankWeights
+    growth_window: int = Field(ge=1)
+    rising_origin_max_start_share: float = Field(gt=0, le=1)
+    demote_poor_data_quality: bool
+
+
 class Settings(_Strict):
     paths: Paths
     reporter: Reporter
@@ -86,6 +145,18 @@ class Settings(_Strict):
     comtrade: ComtradeSettings
     eurostat: EurostatSettings
     thresholds: Thresholds
+    analysis: Analysis
+    data_quality: DataQualitySettings
+    ranking: RankingSettings
+
+    @model_validator(mode="after")
+    def _ranking_window_is_computed(self) -> Settings:
+        if self.ranking.growth_window not in self.analysis.growth_windows:
+            raise ValueError(
+                f"ranking.growth_window ({self.ranking.growth_window}) must be one of "
+                f"analysis.growth_windows {list(self.analysis.growth_windows)}"
+            )
+        return self
 
 
 class Product(_Strict):

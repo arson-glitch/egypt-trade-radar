@@ -313,11 +313,13 @@ class ComtradeClient:
             )
         return records
 
-    def availability(self, reporter_code: int, freq: Freq) -> list[AvailabilityRecord]:
-        response = self._http.get(
-            f"{self._base}/public/v1/getDA/C/{freq}/HS",
-            params={"reporterCode": reporter_code},
+    def availability(self, reporter_code: int | None, freq: Freq) -> list[AvailabilityRecord]:
+        """Published datasets for one reporter, or for every reporter when ``reporter_code`` is
+        None (one public call, about 5,500 records for annual data)."""
+        params: dict[str, str | int] = (
+            {} if reporter_code is None else {"reporterCode": reporter_code}
         )
+        response = self._http.get(f"{self._base}/public/v1/getDA/C/{freq}/HS", params=params)
         return parse_availability(json_body(SOURCE, response))
 
     def check_key(self, reporter_code: int) -> KeyStatus:
