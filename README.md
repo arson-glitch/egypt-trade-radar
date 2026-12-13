@@ -3,14 +3,13 @@
 > **Status: Phase 3, report.** `radar run` goes from the watchlist to `outputs/report.html` and a
 > one-page `outputs/summary.md`. Eurostat Comext detail comes in Phase 4.
 
-Egypt Trade Radar answers one question for an import/export company in Cairo: *for the products we
-trade or are considering, how big is Egypt's import market, is it growing, who supplies it, and at
-what price?* It pulls free official trade statistics (UN Comtrade, plus Eurostat Comext for
-EU-origin detail). For each product line on a watchlist it computes market size and growth,
-supplier shares and how they shift, unit values ($/kg) by origin, market concentration, and a
-mirror check against partner-reported exports. It then ranks the lines by a transparent
-opportunity score and writes a self-contained HTML report. Missing or unreliable data is shown as
-missing. It is never filled in.
+Egypt Trade Radar answers one question for anyone importing into Egypt: *for the products on a
+watchlist, how big is Egypt's import market, is it growing, who supplies it, and at what price?* It
+pulls free official trade statistics (UN Comtrade, plus Eurostat Comext for EU-origin detail). For
+each product line on a watchlist it computes market size and growth, supplier shares and how they
+shift, unit values ($/kg) by origin, market concentration, and a mirror check against
+partner-reported exports. It then ranks the lines by a transparent opportunity score and writes a
+self-contained HTML report. Missing or unreliable data is shown as missing. It is never filled in.
 
 <!-- Screenshot of the report goes here in Phase 5. -->
 
@@ -97,4 +96,7 @@ uv run python scripts/refresh_fixtures.py   # re-record API fixtures (live calls
 
 ## Licence
 
-Code: MIT (see `LICENSE`). Data belongs to its publishers and is not committed to this repository.
+Code: MIT (see `LICENSE`). Data belongs to its publishers and is not covered by that licence. Full
+downloads are never committed. The repository holds only small samples used by the tests (about 145
+trade records and some metadata, Source: UN Comtrade; two small Eurostat responses, Source:
+Eurostat) and the UNSD correlation table between HS2022 and HS2012.

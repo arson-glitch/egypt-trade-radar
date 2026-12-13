@@ -22,8 +22,9 @@ the current latest periods.
   <https://comtradedeveloper.un.org>.
 - Subscription and limits:
   <https://comtradewiki.azurewebsites.net/?p=78> ("Which subscriptions can I choose from?").
-- Licence: <https://uncomtrade.org/docs/policy-on-use-and-re-dissemination/>, and
-  <https://comtradewiki.azurewebsites.net/?p=893> on what counts as transformed data.
+- Licence: <https://uncomtrade.org/docs/policy-on-comtrade-data-use/>, and
+  <https://comtradewiki.azurewebsites.net/docs/re-dissemination-of-data/> on what may be shared and
+  what counts as transformed data (both re-checked 2026-12-13).
 
 ### Endpoints used
 
@@ -147,11 +148,13 @@ Other observations from the preview endpoint (Egypt, imports from World):
 - Attribution: **"Source: UN Comtrade"**.
 - Data may not be re-disseminated **as-is** without UNSD permission. Re-dissemination means reuse
   without transformation, and a change of format alone does not count as transformation.
-  Transformed outputs (aggregates, ratios, shares, charts) are not subject to that restriction.
-- Implications here: raw downloads stay in `data/raw/` (gitignored). Test fixtures are tiny API
-  samples (availability metadata, plus, from Phase 1, a few trade records). The Phase 5 example
-  report will show derived metrics, not raw tables. **Seif should confirm he is comfortable with
-  this reading before the repo is made public.**
+  Substantially different analytical outputs are not subject to the distribution licence.
+- No permission is needed to publish limited amounts of data in a few tables or charts, or for a
+  free extraction application that offers up to 100,000 records (checked 2026-12-13).
+- Implications here: raw downloads stay in `data/raw/` (gitignored). The repository holds only test
+  fixtures: about 145 trade records plus availability metadata. The Phase 5 example report will
+  show derived metrics, not raw tables. Paid or otherwise commercial redistribution has its own
+  rules: read the policy first.
 
 ---
 
@@ -200,7 +203,7 @@ Base: `https://ec.europa.eu/eurostat/api/comext/dissemination`. No key.
 - Citation: "Source: Eurostat (DS-045409), accessed <date>" (or the dataset DOI where one exists).
 - **Exception:** data on non-EU/EFTA/candidate reporting countries may not be reused
   commercially. This project uses only EU member-state reporters from DS-045409, so it is
-  unaffected. Do **not** use the non-EU reporters in DS-059341 for Atwa's commercial work.
+  unaffected. Do **not** use the non-EU reporters in DS-059341 for commercial work.
 
 ---
 

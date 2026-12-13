@@ -41,7 +41,7 @@ footnote, never hidden.
 
 ## Decisions (2026-12-07)
 
-Seif's instruction: where no official code matches the product exactly, take the best available
+Rule: where no official code matches the product exactly, take the best available
 option. Applied in `config/watchlist.yaml` the same day. Every new code is continuous across
 HS2012 and HS2022 (same code in both, checked against the UNSD correlation table).
 
