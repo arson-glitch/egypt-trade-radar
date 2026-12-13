@@ -547,7 +547,7 @@ def _facts(
 def plain_sentence(
     op: Mapping[str, Any], t: ReportTables, base_year: int, windows: Sequence[int]
 ) -> str:
-    """A few plain sentences for the family summary, from the same tables as the report."""
+    """A few plain sentences for the one-page summary, from the same tables as the report."""
     name = op["product_line"]
     g = _one(_line(t.growth, name)) or {}
     c = _one(_line(t.concentration, name).filter(pl.col("year") == base_year)) or {}
@@ -611,7 +611,7 @@ _PLAIN_FLAGS = (
 
 
 def plain_flag(flag: str) -> str:
-    """A data-quality flag in words for the family summary (the report keeps the exact flag)."""
+    """A data-quality flag in words for the one-page summary (the report keeps the exact flag)."""
     for prefix, text in _PLAIN_FLAGS:
         if flag.startswith(prefix):
             return text

@@ -3,15 +3,14 @@
 ## What this is
 
 A Python CLI (`radar`) that pulls free official trade statistics (UN Comtrade, Eurostat Comext) and
-answers one question for Atwa Export, Import & Agencies (Cairo): *for the products on the watchlist,
-how big is Egypt's import market, is it growing, who supplies it, and at what price?* v1 makes
-**no AI/LLM calls**.
+answers one question for an importer: *for the products on the watchlist, how big is Egypt's import
+market, is it growing, who supplies it, and at what price?* v1 makes **no AI/LLM calls**.
 
 ## How to work
 
 - Work **phase by phase** (Phases 0-5 in the build spec). At the end of each phase run lint, types
   and tests, commit, push, open a PR, write a short summary (what works, what doesn't, data
-  surprises), then **stop and wait for Seif's approval**.
+  surprises), then **stop and wait for the owner's approval**.
 - One branch per phase (`phase-N/<slug>`), a PR into `main` for each, and conventional commits
   (`feat:`, `fix:`, `docs:`, `test:`, `chore:`, `ci:`, `refactor:`).
 - **Verify before you code.** Check each source's current docs or live API before writing a

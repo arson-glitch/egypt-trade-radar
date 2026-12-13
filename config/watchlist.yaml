@@ -1,4 +1,4 @@
-# Product lines Atwa trades or is evaluating, as HS codes (4- or 6-digit).
+# Product lines to track, as HS codes (4- or 6-digit).
 #
 # ALWAYS quote HS codes. Unquoted, YAML reads 040210 as the octal number 16520;
 # the loader rejects unquoted codes for that reason.
